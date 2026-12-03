@@ -13,6 +13,7 @@
 			"MuratTheTurkish",
 			"Pikne",
 			"Robby",
+			"Srf123",
 			"Urhixidur",
 			"Verdy p"
 		]
@@ -46,7 +47,7 @@
 	"settings-language-descr": "Description below the 'Language' text.",
 	"settings-language-region": "The 'Region' text beside the dropdown region selector in 'General settings'.",
 	"settings-language-region-descr": "Description below the 'Region' text.",
-	"settings-sound": "The 'Sound' text beside the dropdown sound selector in 'General settings'.",
+	"settings-sound": "The 'Sound' text beside the dropdown sound selector in 'General settings'.\n\n{{Identical|Sound}}",
 	"settings-sound-descr": "Description below the 'Sound' text.",
 	"settings-revisions": "The 'Multiple diff' text beside the dropdown multiple diff selector in 'General settings'.",
 	"settings-revisions-descr": "Description below the 'Multiple diff' text.",
@@ -75,7 +76,7 @@
 	"presets-default-title": "'Default' preset name inside dropdown list of presets.",
 	"presets-enter-placeholder": "Placeholder in input areas in 'Queue settings'.",
 	"presets-button-create": "'Create' button inside dropdown list of presets.\n\n{{Identical|Create}}",
-	"presets-title": "'Title' text in 'Queue settings'.",
+	"presets-title": "'Title' text in 'Queue settings'.\n\n{{Identical|Title}}",
 	"presets-registered": "'Registered' text in 'Queue settings'.",
 	"presets-registered-desc": "Description text below 'Registered' option in 'Queue settings'.",
 	"presets-anons": "'Unregistered' text in 'Queue settings'.",
