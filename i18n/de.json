@@ -37,7 +37,7 @@
 	"tooltip-speedy-del": "Tag Panel [d]",
 	"tooltip-custom-rollback": "Mit Kommentar zurücksetzen [y]",
 	"tooltip-rollback": "Schnell zurücksetzen [r]",
-	"tooltip-last-diff": "Letzter Versionsvergleich [öffnende eckige Klammer oder p]",
+	"tooltip-last-diff": "Letzter Diff [öffnende eckige Klammer oder p]",
 	"tooltip-publish-changes": "Änderungen veröffentlichen",
 	"settings-confirm-lang": "Um Sprachänderungen anzuwenden, musst du die Anwendung neu laden.",
 	"settings-title": "Einstellungen",
