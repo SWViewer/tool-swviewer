@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/requireWrites.php';
+require_once __DIR__ . '/includes/credentials.php';
 header("Cache-Control: no-cache, no-stire, must-revalidate, max-age=0");
 header('Content-Type: application/json; charset=utf-8');
 session_name('SWViewer');
@@ -15,8 +16,8 @@ if (!check($_GET["action"]) || ($_GET["action"] !== "get_presets" && !check($_GE
     echo json_encode(["result" => "error", "info" => "Invalid request; dev. code 2"]);
     exit();
 }
+$ts_mycnf = swviewerDatabaseCredentials();
 $ts_pw = posix_getpwuid(posix_getuid());
-$ts_mycnf = parse_ini_file("/data/project/swviewer/security/replica.my.cnf");
 $db = new PDO("mysql:host=tools.labsdb;dbname=s53950__SWViewer;charset=utf8", $ts_mycnf['user'], $ts_mycnf['password']);
 unset($ts_mycnf, $ts_pw);
 

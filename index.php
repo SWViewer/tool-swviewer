@@ -371,8 +371,9 @@ if (!$loginEnabled || $checkLoginSWV == false) {
 }
 
 # Check user is banned in SWV
+require_once __DIR__ . '/php/includes/credentials.php';
+$ts_mycnf = swviewerDatabaseCredentials();
 $ts_pw = posix_getpwuid(posix_getuid());
-$ts_mycnf = parse_ini_file("/data/project/swviewer/security/replica.my.cnf");
 $db = new PDO("mysql:host=tools.labsdb;dbname=s53950__SWViewer;charset=utf8", $ts_mycnf['user'], $ts_mycnf['password']);
 unset($ts_mycnf, $ts_pw);
 

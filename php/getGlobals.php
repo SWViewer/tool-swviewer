@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/includes/credentials.php';
 header("Cache-Control: no-cache, no-stire, must-revalidate, max-age=0");
 if (isset($_GET["user"]) && $_GET["user"] === "Рейму")
     header("Content-type: text/plain; charset=utf-8");   // quick option special for MBH
@@ -13,14 +14,11 @@ if ((!isset($_SESSION['tokenKey']) || !isset($_SESSION['tokenSecret']) || !isset
     exit(0);
 }
 session_write_close();
-if (isset($_GET['token_proxy']) || isset($_GET['ext_token'])) {
-    $serverToken = parse_ini_file("/data/project/swviewer/security/bottoken.ini")["serverTokenTalk"];
-    $externalToken = parse_ini_file("/data/project/swviewer/security/bottoken.ini")["externaltoken"];
-    if ((isset($_GET['token_proxy']) && $serverToken !== $_GET["token_proxy"]) || (isset($_GET['ext_token']) && $externalToken !== $_GET["ext_token"])) {
-       echo json_encode(['status' => 401, 'info' => 'Wrong token']);
-       http_response_code(401);
-       exit();
-    }
+if ((isset($_GET['token_proxy']) && swviewerBotToken('serverTokenTalk') !== $_GET['token_proxy']) ||
+    (isset($_GET['ext_token']) && swviewerBotToken('externaltoken') !== $_GET['ext_token'])) {
+    echo json_encode(['status' => 401, 'info' => 'Wrong token']);
+    http_response_code(401);
+    exit();
 }
 
 $usersList = [];
