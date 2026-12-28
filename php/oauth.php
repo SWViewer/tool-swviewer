@@ -1,7 +1,8 @@
 <?php
 header('Content-Type: text/plain; charset=utf-8');
 require_once __DIR__ . '/includes/environment.php';
-if (swviewerEnvironment()['name'] !== 'production') {
+$environment = swviewerEnvironment();
+if ($environment['name'] !== 'production') {
     http_response_code(403);
     exit('Sign-in is disabled in this environment.');
 }
@@ -34,9 +35,9 @@ if (isset($_GET["action"])) {
     if ($_GET["action"] == "unlogin") {
         $_SESSION = Array();
         session_write_close();
-        setcookie("SWViewer-auth", null, time() - 1, "/", "swviewer.toolforge.org", TRUE, TRUE);
+        setcookie("SWViewer-auth", "", time() - 1, "/", $environment['cookieDomain'], TRUE, TRUE);
         if (isset($_GET["kik"])) {
-            header("Location: https://swviewer.toolforge.org/");
+            header("Location: " . $environment['baseUrl'] . "/");
             exit();
         } else
             echo "Unlogin is done";
@@ -47,8 +48,8 @@ if (isset($_GET["action"])) {
 if (!isset($_SESSION['request_key']) || !isset($_SESSION['request_secret']) || !isset($_GET['oauth_verifier'])) {
     $_SESSION = Array();
     session_write_close();
-    setcookie("SWViewer-auth", null, time() - 1, "/", "swviewer.toolforge.org", TRUE, TRUE);
-    header("Location: https://swviewer.toolforge.org/php/oauth.php?action=auth");
+    setcookie("SWViewer-auth", "", time() - 1, "/", $environment['cookieDomain'], TRUE, TRUE);
+    header("Location: " . $environment['oauthCallback'] . "?action=auth");
     exit();
 }
 $requestToken = new Token($_SESSION['request_key'], $_SESSION['request_secret']);
@@ -132,7 +133,7 @@ else {
     } else {
         $_SESSION = Array();
         session_write_close();
-        header("Location: https://swviewer.toolforge.org/?error=rights");
+        header("Location: " . $environment['baseUrl'] . "/?error=rights");
         exit();
     }
 }
@@ -225,7 +226,7 @@ if (isset($_SESSION['projects']) && $_SESSION['projects'] !== "")
 $_SESSION['userRole'] = $userRole;
 
 $cookie_json = json_encode(["userName" => $ident->username, "tokenKey" => $accessToken->key, "tokenSecret" => $accessToken->secret, "talkToken" => $_SESSION['talkToken'], "mode" => $_SESSION['mode'], "notGR" => $_SESSION['notGR'], "accessGlobal" => $accessGlobal, "userRole" => $userRole, "projects" => $projects]);
-setcookie("SWViewer-auth", $cookie_json, time() + 60 * 60 * 24 * 31, "/", "swviewer.toolforge.org", TRUE, TRUE);
+setcookie("SWViewer-auth", $cookie_json, time() + 60 * 60 * 24 * 31, "/", $environment['cookieDomain'], TRUE, TRUE);
 session_write_close();
 
-header("Location: https://swviewer.toolforge.org");
+header("Location: " . $environment['baseUrl']);

@@ -57,8 +57,8 @@ function openPW (pw) {
         }
     }
     if(document.getElementById(pw) === null) {
-        if (pw === "logs") $.getScript('https://swviewer.toolforge.org/js/modules/logs.js', () => removeTabNotice('btn-logs'));
-        if (pw === "talkForm") $.getScript('https://swviewer.toolforge.org/js/modules/talk.js', () => removeTabNotice('btn-talk'));
+        if (pw === "logs") $.getScript('/js/modules/logs.js', () => removeTabNotice('btn-logs'));
+        if (pw === "talkForm") $.getScript('/js/modules/talk.js', () => removeTabNotice('btn-talk'));
             
         if (document.getElementById(pw) !== null) openPWLocal();
     } else openPWLocal();
@@ -98,7 +98,7 @@ function openPO (po) {
 
     if (document.getElementById(po) === null) {
         const poParent = document.getElementById('angularapp');
-        if (po === "about") $.getScript('https://swviewer.toolforge.org/js/modules/about.js', () => removeTabNotice('btn-about'));
+        if (po === "about") $.getScript('/js/modules/about.js', () => removeTabNotice('btn-about'));
         if (document.getElementById(po) !== null) openPOLocal();
     } else openPOLocal();
 }
@@ -185,7 +185,7 @@ function closeSettingsSend() {
         else
             document.getElementById('max-queue').value = countqueue;
 
-        $.ajax({url: 'https://swviewer.toolforge.org/php/settings.php', type: 'POST', crossDomain: true, data: {
+        $.ajax({url: '/php/settings.php', type: 'POST', data: {
             action: 'set',
             query: 'numbers',
             countqueue: countqueue 
@@ -200,7 +200,7 @@ document.getElementById('themeSelector').onchange = function() {
         else changeTheme(0);
     } else changeTheme(window.themeIndex);
 
-    $.ajax({url: 'https://swviewer.toolforge.org/php/settings.php', type: 'POST', crossDomain: true, data: {
+    $.ajax({url: '/php/settings.php', type: 'POST', data: {
         action: 'set',
         query: 'theme',
         limit: Object.keys(THEME),
@@ -218,7 +218,7 @@ function bottomUp (button) {
             document.getElementById("queue").removeAttribute("style");
             sendDirection = 0;
         }
-        $.ajax({url: 'https://swviewer.toolforge.org/php/settings.php', type: 'POST', crossDomain: true, data: {
+        $.ajax({url: '/php/settings.php', type: 'POST', data: {
             action: 'set',
             query: 'direction',
             direction: sendDirection
@@ -227,7 +227,7 @@ function bottomUp (button) {
 
 document.getElementById("soundSelector").onchange = function() {
     sound = Number(document.getElementById("soundSelector").value);
-    $.ajax({url: 'https://swviewer.toolforge.org/php/settings.php', type: 'POST', crossDomain: true, data: {
+    $.ajax({url: '/php/settings.php', type: 'POST', data: {
         action: 'set',
         query: 'sound',
         sound: sound
@@ -236,7 +236,7 @@ document.getElementById("soundSelector").onchange = function() {
 
 document.getElementById("checkSelector").onchange = function() {
     checkMode = Number(document.getElementById("checkSelector").value);
-    $.ajax({url: 'https://swviewer.toolforge.org/php/settings.php', type: 'POST', crossDomain: true, data: {
+    $.ajax({url: '/php/settings.php', type: 'POST', data: {
         action: 'set',
         query: 'checkmode',
         checkmode: checkMode
@@ -258,7 +258,7 @@ function RHModeBtn (button, start) {
         sidebarOptions.childNodes[i].setAttribute('i-tooltip', tooltipSide);
     }
     if (start === false)
-        $.ajax({url: 'https://swviewer.toolforge.org/php/settings.php', type: 'POST', crossDomain: true, data: {
+        $.ajax({url: '/php/settings.php', type: 'POST', data: {
             action: 'set',
             query: 'rhand',
             rhand: rhmode
@@ -270,7 +270,7 @@ function hotkeysState(button, start) {
     hotkeys = (button.classList.contains('t-btn__active')) ? 1 : 0;
 
     if (start === false)
-        $.ajax({url: 'https://swviewer.toolforge.org/php/settings.php', type: 'POST', crossDomain: true, data: {
+        $.ajax({url: '/php/settings.php', type: 'POST', data: {
             action: 'set',
             query: 'hotkeys',
             hotkeys: hotkeys
@@ -281,7 +281,7 @@ function jumpsState(button, start) {
     jumps = (button.classList.contains('t-btn__active')) ? 1 : 0;
 
     if (start === false)
-        $.ajax({url: 'https://swviewer.toolforge.org/php/settings.php', type: 'POST', crossDomain: true, data: {
+        $.ajax({url: '/php/settings.php', type: 'POST', data: {
             action: 'set',
             query: 'jumps',
             jumps: jumps
@@ -293,7 +293,7 @@ function terminateStreamBtn (button, start) {
     else terminateStream = 0;
 
     if (start === false)
-        $.ajax({url: 'https://swviewer.toolforge.org/php/settings.php', type: 'POST', crossDomain: true, data: {
+        $.ajax({url: '/php/settings.php', type: 'POST', data: {
             action: 'set',
             query: 'terminateStream',
             terminateStream: terminateStream
@@ -518,7 +518,7 @@ function logout() {
                 $.ajax({url: 'php/oauth.php?action=unlogin', crossDomain: true, dataType: 'text',
                     success: function(unloginResp) {
                         if (unloginResp === "Unlogin is done")
-                            window.open("https://swviewer.toolforge.org/", "_self");
+                            window.open("/", "_self");
                         else {
                             removeDialog("unloginProgressDialog");
                             createDialog({ parentId: "angularapp", id: "unloginFailedDialog",

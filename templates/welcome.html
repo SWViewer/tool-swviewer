@@ -129,7 +129,7 @@
     }
 
     function getMessage(event) {
-        if (event.origin !== 'https://swviewer.toolforge.org') return;
+        if (event.origin !== window.origin || event.source !== window.parent) return;
         if (event.data.THEME && event.data.user) {
             setTheme(event.data.THEME);
             if (!(document.getElementById('welcome-title-user').childNodes.length < 1)) return;

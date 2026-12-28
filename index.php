@@ -89,7 +89,7 @@ if ($environment['name'] !== 'local' && !(isset($_SERVER['HTTPS']) && ($_SERVER[
     <link rel="stylesheet" href="css/components/header.css">
     <link rel="stylesheet" href="css/components/dialog.css">
     <link rel="stylesheet" href="css/components/notification.css">
-    <link rel="stylesheet" href="css/index.css?v=1.5">
+    <link rel="stylesheet" href="css/index.css?v=1.6">
 
     <link rel="stylesheet" href="css/components/pw-po.css">
     <link rel="stylesheet" href="css/layouts/logs.css">
@@ -394,7 +394,7 @@ if ($isLocked !== 0 || $isRebind == 1) {
     if ($isLocked !== 0)
         echo "Access denied. You have been blocked.";
     else
-        echo "<script>window.location.href = 'https://swviewer.toolforge.org/php/oauth.php?action=unlogin&kik=1';</script>";
+        echo "<script>window.location.href = '/php/oauth.php?action=unlogin&kik=1';</script>";
     exit();
 }
 
@@ -905,7 +905,7 @@ session_write_close();
                             <div class="i__title fs-md custom-lang">[settings-control]</div>
                             <div class="i__extra">
                                 <ul class="i-chip-list fs-sm">
-                                    <li><a id="cpLink" class="fs-sm custom-lang" href="https://swviewer.toolforge.org/php/control.php" rel="noopener noreferrer" target="_blank">[settings-control-panel]</a></li>
+                                    <li><a id="cpLink" class="fs-sm custom-lang" href="/php/control.php" rel="noopener noreferrer" target="_blank">[settings-control-panel]</a></li>
                                     <li><a id="saLink" class="fs-sm custom-lang" href="https://swviewer-service.toolforge.org" rel="noopener noreferrer" target="_blank">[settings-service]</a></li>
                                 </ul>
                             </div>
@@ -914,7 +914,7 @@ session_write_close();
                             <div class="i__title fs-md custom-lang">[settings-beta]</div>
                             <div class="i__extra">
                                 <ul class="i-chip-list fs-sm">
-                                    <li><a class="fs-sm custom-lang" href="https://swviewer.toolforge.org/beta.php" rel="noopener noreferrer" target="_blank">[settings-beta-tester]</a></li>
+                                    <li><a class="fs-sm custom-lang" href="/beta.php" rel="noopener noreferrer" target="_blank">[settings-beta-tester]</a></li>
                                 </ul>
                             </div>
                         </div>
@@ -1056,7 +1056,7 @@ session_write_close();
 
                
 
-            <script src="js/index-noncritical.js?ver=1.0" defer></script>
+            <script src="js/index-noncritical.js?ver=1.1" defer></script>
             <script src="js/modules/dialog.js" defer></script>
             <script src="js/modules/presets.js" defer></script>
             <script src="js/modules/swipe.js" defer></script>
@@ -1251,7 +1251,7 @@ session_write_close();
 
                 function loadDiffTemp(url, callback) {
                     $.ajax({ type: 'POST', url: url, dataType: 'text',
-                        success: text => callback(text)
+                        success: text => callback(text.replace(/__SWVIEWER_ORIGIN__/g, window.origin))
                     })
                 }
                 loadDiffTemp('templates/diffStart.html', (text) =>  diffstart = setStrTheme(text, getStrTheme(THEME[Object.keys(THEME)[themeIndex]])) );
@@ -1336,7 +1336,7 @@ session_write_close();
                 function changeTheme(select) {
                     if (select === undefined) select = 0;
                     setTheme(THEME[Object.keys(THEME)[select]]);
-                    if (document.getElementById('cpLink') !==  null) document.getElementById('cpLink').href = "https://swviewer.toolforge.org/php/control.php?themeIndex=" + window.themeIndex;
+                    if (document.getElementById('cpLink') !==  null) document.getElementById('cpLink').href = "/php/control.php?themeIndex=" + window.themeIndex;
                 }
 
                 function setSystemDefaultTheme() {
@@ -1456,10 +1456,10 @@ session_write_close();
                             }
 
                             document.getElementById("soundSelector").selectedIndex = sound;
-                            $.getScript('https://swviewer.toolforge.org/js/modules/talk.js', () => removeTabNotice('btn-talk'));
-                            $.getScript('https://swviewer.toolforge.org/js/modules/logs.js', () => removeTabNotice('btn-logs'));
-                            $.getScript('https://swviewer.toolforge.org/js/modules/about.js', () => removeTabNotice('btn-about'));
-                            $.getScript('https://swviewer.toolforge.org/js/modules/notification.js', () => removeTabNotice('btn-notification'));
+                            $.getScript('/js/modules/talk.js', () => removeTabNotice('btn-talk'));
+                            $.getScript('/js/modules/logs.js', () => removeTabNotice('btn-logs'));
+                            $.getScript('/js/modules/about.js', () => removeTabNotice('btn-about'));
+                            $.getScript('/js/modules/notification.js', () => removeTabNotice('btn-notification'));
 
                         }
                     });
@@ -1583,7 +1583,7 @@ session_write_close();
 
                 window.addEventListener('message', receiveMessage, false);
                 function receiveMessage(e) {
-                    if (e.origin !== 'https://swviewer.toolforge.org') return;
+                    if (e.origin !== window.origin || e.source !== document.getElementById('page').contentWindow) return;
 
                     if (e.data === undefined)
                         e.source.postMessage($descriptionContainer.offsetHeight, window.origin);
@@ -1671,7 +1671,7 @@ session_write_close();
                     openPW('logs');
                 }
             </script>
-            <script src="js/swv.js?v=9"></script>
+            <script src="js/swv.js?v=10"></script>
             <script>
 
                 /*#########################

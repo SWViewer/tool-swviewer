@@ -25,22 +25,25 @@ var dHeight = undefined;
 var isDescHidden = false;
 
 const hideDescView = (m) => window.parent.postMessage(m, window.origin);
+const diffTable = document.getElementById('diffTable');
 
 function setDHeight (e) {
-    if (e.origin !== 'https://swviewer.toolforge.org') return;
+    if (e.origin !== window.origin || e.source !== window.parent) return;
     dHeight = e.data;
-    document.getElementById('diffTable').style.paddingTop = (dHeight + 'px');
-    document.getElementById('diffTable').style.paddingBottom = (160 + 'px');
+    diffTable.style.paddingTop = (dHeight + 'px');
+    diffTable.style.paddingBottom = (160 + 'px');
 }
-window.addEventListener('message', setDHeight, false);
-hideDescView(undefined);
+if (diffTable) {
+    window.addEventListener('message', setDHeight, false);
+    hideDescView(undefined);
+}
 
 // jumps
-if (parent.jumps === 1 && parent.diffTextRaw !== "") {
+if (diffTable && parent.jumps === 1 && parent.diffTextRaw !== "") {
     var m = parent.diffTextRaw.match(/^.*?(\<td class\=\"diff\-addedline|\<td class\=\"diff\-deletedline)/gm);
     if (m && m.length !== 0) {
         var ftag = "." + m[0].replace('  <td class="', '').replace('"', '');
-        var al = querySelectorAllLive(document.getElementById("diffTable").getElementsByTagName("tbody")[0], ftag);
+        var al = querySelectorAllLive(diffTable.getElementsByTagName("tbody")[0], ftag);
         if (al.length !== 0) {
             var marker = document.createElement("swv"); marker.id = "fDiff";
             var div = al[0].getElementsByTagName("div");

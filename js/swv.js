@@ -850,7 +850,7 @@ angular.module("swv").controller("Queue", function ($scope, $compile, $timeout) 
 
                 if (msg.type === "command") {
                     if (msg.text === "/kik")
-                        window.location.href = 'https://swviewer.toolforge.org/php/oauth.php?action=unlogin&kik=1';
+                        window.location.href = '/php/oauth.php?action=unlogin&kik=1';
                     if (msg.text === "/cache")
                         location.reload(true);
                 }
