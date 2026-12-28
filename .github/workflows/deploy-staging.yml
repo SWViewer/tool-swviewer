@@ -5,13 +5,14 @@ on:
   workflow_dispatch:
     inputs:
       deploy_ref:
-        description: "Branch name or full 40-character commit SHA from this repository"
+        description: "Branch name, full 40-character commit SHA or open PR (pr:123) from this repository"
         required: true
         default: "master"
         type: string
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: swviewer-staging-deployment
@@ -26,13 +27,38 @@ jobs:
     environment: staging
 
     steps:
+      - name: Resolve pull request to its head commit
+        if: startsWith(inputs.deploy_ref, 'pr:')
+        id: pr
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_REF: ${{ inputs.deploy_ref }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$DEPLOY_REF" =~ ^pr:([1-9][0-9]*)$ ]]; then
+            echo "Enter a pull request number in the form pr:123."
+            exit 1
+          fi
+
+          pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls/${BASH_REMATCH[1]}" \
+            --jq '[.state, .head.repo.full_name, .head.sha] | @tsv')"
+          IFS=$'\t' read -r state repo sha <<< "$pr"
+          if [[ "$state" != open || "$repo" != "$GITHUB_REPOSITORY" || ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Select an open pull request from this repository."
+            exit 1
+          fi
+
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       - name: Validate inputs and configure SSH
         shell: bash
         env:
           TOOLFORGE_SSH_KEY: ${{ secrets.TOOLFORGE_SSH_KEY }}
           TOOLFORGE_KNOWN_HOSTS: ${{ secrets.TOOLFORGE_KNOWN_HOSTS }}
           TOOLFORGE_SSH_USER: ${{ vars.TOOLFORGE_SSH_USER }}
-          DEPLOY_REF: ${{ inputs.deploy_ref }}
+          DEPLOY_REF: ${{ steps.pr.outputs.sha || inputs.deploy_ref }}
         run: |
           set -euo pipefail
 
@@ -58,7 +84,7 @@ jobs:
           if [[ "$DEPLOY_REF" =~ ^[0-9a-fA-F]{40}$ ]]; then
             :
           elif ! git check-ref-format --branch "$DEPLOY_REF" >/dev/null 2>&1; then
-            echo "Enter a valid branch name or full commit SHA."
+            echo "Enter a valid branch name, full commit SHA or pull request (pr:123)."
             exit 1
           fi
 
