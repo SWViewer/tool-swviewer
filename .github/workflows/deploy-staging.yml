@@ -24,7 +24,12 @@ jobs:
     if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: staging
+    environment:
+      name: staging
+      url: ${{ steps.verify.outputs.url }}
+    outputs:
+      pr_sha: ${{ steps.pr.outputs.sha }}
+      preview_url: ${{ steps.verify.outputs.preview_url }}
 
     steps:
       - name: Resolve pull request to its head commit
@@ -139,6 +144,9 @@ jobs:
           fi
 
           echo "STAGING_DEPLOYED_COMMIT=$(git rev-parse HEAD)"
+          if grep -Fq 'data-revision=' index.php; then
+            echo "STAGING_REVISION_BANNER=1"
+          fi
           git log -1 --format='%h %s'
           REMOTE
           } | ssh \
@@ -147,15 +155,75 @@ jobs:
             -o BatchMode=yes \
             -o StrictHostKeyChecking=yes \
             "$TOOLFORGE_SSH_USER@login.toolforge.org" \
-            "become swviewer-test bash"
+            "become swviewer-test bash" | tee "$RUNNER_TEMP/staging.log"
 
-      - name: Smoke test staging website
+      - name: Verify staging and report the deployed revision
+        id: verify
         shell: bash
+        env:
+          SOURCE: ${{ inputs.deploy_ref }}
+          PR_SHA: ${{ steps.pr.outputs.sha }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error \
-            --retry 5 --retry-delay 3 --retry-connrefused \
-            --max-time 30 \
-            --output /dev/null \
-            --write-out 'Staging HTTP status: %{http_code}\n' \
-            https://swviewer-test.toolforge.org/
+          sha="$(sed -n 's/^STAGING_DEPLOYED_COMMIT=//p' "$RUNNER_TEMP/staging.log")"
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ || (-n "$PR_SHA" && "$sha" != "$PR_SHA") ]]; then
+            echo "Could not confirm the deployed commit."
+            exit 1
+          fi
+
+          fetch() {
+            local status
+            status="$(curl --fail --silent --show-error \
+              --retry 5 --retry-delay 3 --retry-connrefused --max-time 30 \
+              --output "$2" --write-out '%{http_code}' "$1")"
+            echo "HTTP $status $1"
+            [[ "$status" == 200 && -s "$2" ]]
+          }
+
+          url='https://swviewer-test.toolforge.org/'
+          page="$RUNNER_TEMP/staging.html"
+          if grep -Fxq 'STAGING_REVISION_BANNER=1' "$RUNNER_TEMP/staging.log"; then
+            fetch "${url}js/preview.js" "$RUNNER_TEMP/preview.js"
+            url+="?preview=1&revision=$sha"
+            fetch "$url" "$page"
+            grep -Fq 'STAGING PREVIEW' "$page"
+            grep -Fq 'src="js/preview.js"' "$page"
+            grep -Fq "data-revision=\"$sha\"" "$page"
+            echo "preview_url=$url" >> "$GITHUB_OUTPUT"
+            echo "[Open shared staging preview]($url)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            fetch "$url" "$page"
+            echo "[Open staging]($url) · This revision predates verified preview links." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          {
+            echo
+            if [[ -n "$PR_SHA" ]]; then
+              echo "Deployed [PR #${SOURCE#pr:}]($repo/pull/${SOURCE#pr:})"
+            else
+              printf 'Deployed `%s`\n' "${SOURCE//\`/}"
+            fi
+            echo "at [$sha]($repo/commit/$sha) by $GITHUB_TRIGGERING_ACTOR on $(date -u '+%Y-%m-%d %H:%M UTC')."
+            echo
+            echo "The next deployment replaces this shared staging revision."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  preview-link:
+    needs: deploy
+    if: needs.deploy.outputs.pr_sha && needs.deploy.outputs.preview_url
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Link the shared preview to the deployed PR commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.deploy.outputs.pr_sha }}
+          PREVIEW_URL: ${{ needs.deploy.outputs.preview_url }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+            -f state=success -f context='SWViewer staging preview' \
+            -f description='Deployed to shared staging. A later deployment may replace this preview.' \
+            -f target_url="$PREVIEW_URL" --silent

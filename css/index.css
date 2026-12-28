@@ -63,6 +63,7 @@ html, body, .full-screen, #loading {
     text-align: center;
     font-weight: bold;
 }
+.staging-banner a { color: inherit; text-decoration: underline; }
 .staging .po__base,
 .staging .po__overlay {
     grid-row: 2;

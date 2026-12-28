@@ -2,10 +2,19 @@
 require_once __DIR__ . '/php/includes/environment.php';
 $environment = swviewerEnvironment();
 $loginEnabled = $environment['name'] === 'production';
+$isStaging = $environment['name'] === 'staging';
 $preview = in_array($environment['name'], ['local', 'staging'], true) && ($_GET['preview'] ?? null) === '1';
 header('Content-Type: text/html; charset=utf-8');
 if (!$environment['enableLiveService']) {
     header("Content-Security-Policy: connect-src 'self'");
+}
+if ($isStaging) {
+    header('Cache-Control: no-store');
+    $head = __DIR__ . '/.git/HEAD';
+    $revision = is_readable($head) ? trim((string) file_get_contents($head)) : '';
+    $expected = $_GET['revision'] ?? '';
+    $validRevision = preg_match('/^[0-9a-f]{40}$/D', $revision);
+    $stalePreview = $preview && is_string($expected) && preg_match('/^[0-9a-f]{40}$/D', $expected) && $expected !== $revision;
 }
 if (!$preview) {
     session_name( 'SWViewer' );
@@ -174,14 +183,22 @@ ul.dropdown-menu > li > a {
     </script>
 </head>
 
-<body class="full-screen<?= $environment['name'] === 'staging' || $preview ? ' staging' : '' ?>" id="mainapp-body">
-<?php if ($preview): ?>
+<body class="full-screen<?= $isStaging || $preview ? ' staging' : '' ?>" id="mainapp-body">
+<?php if ($isStaging || $preview): ?>
     <div class="staging-banner" dir="ltr">
-        <?= $environment['name'] === 'staging' ? 'STAGING' : 'LOCAL' ?> PREVIEW — Sample edits only. Changes are not saved.
-    </div>
-<?php elseif ($environment['name'] === 'staging'): ?>
-    <div class="staging-banner" dir="ltr">
-        STAGING / TEST ENVIRONMENT — Do not perform real edits or change settings.
+        <?php if ($preview): ?>
+            <?= $isStaging ? 'STAGING' : 'LOCAL' ?> PREVIEW — Sample edits only. Changes are not saved.
+        <?php else: ?>
+            STAGING / TEST ENVIRONMENT — Do not perform real edits or change settings.
+        <?php endif; ?>
+        <?php if ($isStaging && $validRevision): ?>
+            <?php if ($stalePreview): ?>
+                Staging has changed since this link was created.
+            <?php endif; ?>
+            Current commit <a data-revision="<?= $revision ?>" href="https://github.com/SWViewer/tool-swviewer/commit/<?= $revision ?>" target="_blank" rel="noopener noreferrer"><?= substr($revision, 0, 8) ?></a>
+        <?php elseif ($isStaging): ?>
+            Revision unavailable.
+        <?php endif; ?>
     </div>
 <?php endif; ?>
 

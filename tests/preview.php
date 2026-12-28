@@ -15,6 +15,13 @@ foreach (['', '?preview=0', '?preview=true', '?preview[]=1'] as $query) {
     }
 }
 
+$revision = str_repeat('a', 40);
+$page = file_get_contents($baseUrl . '?preview=1&revision=' . $revision, false, stream_context_create(['http' => $options]));
+if ($page === false || strpos($page, 'js/preview.js') === false || strpos($page, $revision) !== false ||
+    strpos($page, 'data-revision=') !== false || strpos($page, 'Staging has changed') !== false) {
+    throw new RuntimeException('Local previews must ignore staging revision links.');
+}
+
 $options['header'] = 'Cookie: SWViewer-auth=' . rawurlencode(json_encode(['userName' => 'StaleUser', 'tokenKey' => 'StaleKey']));
 $page = file_get_contents($baseUrl . '?preview=1', false, stream_context_create(['http' => $options]));
 if ($page === false || strpos($http_response_header[0], ' 200 ') === false ||
