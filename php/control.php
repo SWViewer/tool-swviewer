@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/includes/requireWrites.php';
 header("Cache-Control: no-cache, no-stire, must-revalidate, max-age=0");
 header('Content-Type: text/html; charset=utf-8');
 session_name('SWViewer');

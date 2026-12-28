@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/includes/requireWrites.php';
 header("Cache-Control: no-cache, no-stire, must-revalidate, max-age=0");
 header('Content-Type: application/json; charset=utf-8');
 require_once 'includes/headerOAuth.php';

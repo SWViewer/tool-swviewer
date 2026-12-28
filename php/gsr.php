@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/includes/requireWrites.php';
 require_once 'includes/headerOAuth.php';
 if (!isset($_SESSION['tokenKey']) || !isset($_SESSION['tokenSecret']) || !isset($_SESSION['userName']) || !isset($_POST["title"]) || !isset($_POST["wiki"]) ) {
     echo json_encode(["result" => "error", "info" => "Invalid request"]);

@@ -3,6 +3,9 @@ require_once __DIR__ . '/php/includes/environment.php';
 $environment = swviewerEnvironment();
 $loginEnabled = $environment['name'] === 'production';
 header('Content-Type: text/html; charset=utf-8');
+if (!$environment['enableLiveService']) {
+    header("Content-Security-Policy: connect-src 'self'");
+}
 session_name( 'SWViewer' );
 session_start();
 # Redirect to https
