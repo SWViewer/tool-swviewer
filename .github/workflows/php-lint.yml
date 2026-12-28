@@ -1,4 +1,4 @@
-name: PHP syntax checks
+name: SWViewer checks
 
 on:
   pull_request:
@@ -14,10 +14,13 @@ jobs:
   php-lint:
     name: PHP 8.2 syntax
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
@@ -25,11 +28,36 @@ jobs:
           php-version: '8.2'
           coverage: none
 
-      - name: Lint tracked PHP files
+      - name: Check tracked PHP, JavaScript and JSON files
         shell: bash
         run: |
           set -euo pipefail
+          git ls-files -z -- '*.php' '*.js' '*.json' '*.webmanifest' |
           while IFS= read -r -d '' file; do
             echo "Checking $file"
-            php -l "$file"
-          done < <(git ls-files -z '*.php')
+            case "$file" in
+              *.php) php -l "./$file" ;;
+              *.js) node --check "./$file" ;;
+              *.json|*.webmanifest) node -e 'JSON.parse(require("fs").readFileSync(0, "utf8"))' < "$file" ;;
+            esac
+          done
+
+      - name: Check environment configuration and application URLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          php tests/environment.php
+          php tests/urls.php
+
+      - name: Test local configuration, write restrictions and preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -S 127.0.0.1:8000 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          curl --fail --silent --show-error --retry 5 --retry-connrefused \
+            --retry-delay 1 --max-time 5 --output /dev/null http://127.0.0.1:8000/
+          php tests/paths.php
+          php tests/writes.php
+          php tests/preview.php
