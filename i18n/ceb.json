@@ -1,6 +1,7 @@
 {
 	"@metadata": {
 		"authors": [
+			"Daoudsfouli",
 			"Như Gây Mê"
 		]
 	},
@@ -311,7 +312,7 @@
 	"about-frame-data-ref-3": "Kini nga datos matangtang sa duha ka semana pagkahuman sa katapusan nga pag-access sa himan.",
 	"page-title": "Diff",
 	"welcome-page-title": "Welcome nga panid",
-	"login-welcome": "Welcome!",
+	"login-welcome": "ⴰⵏⵙⵓⴼ ⵉⵙⵙⵓⵏ!",
 	"login-oauth": "OAuth Login",
 	"login-rights": "Aron magamit kini nga aplikasyon [ $1 |lokal] o [ $2 |global] rollback gikinahanglan.",
 	"login-disclaimer": "Pinaagi sa pag-klik sa \"OAuth Login\" nga buton, miuyon ka sa among [ $1 |Cookie ug Privacy policy].",
