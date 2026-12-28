@@ -1,20 +1,23 @@
-<!DOCTYPE html>
 <?php
+require_once __DIR__ . '/php/includes/environment.php';
+$environment = swviewerEnvironment();
+$loginEnabled = $environment['name'] === 'production';
 header('Content-Type: text/html; charset=utf-8');
 session_name( 'SWViewer' );
 session_start();
 # Redirect to https
-if (!(isset($_SERVER['HTTPS']) && ($_SERVER['HTTPS'] == 'on' ||
+if ($environment['name'] !== 'local' && !(isset($_SERVER['HTTPS']) && ($_SERVER['HTTPS'] == 'on' ||
         $_SERVER['HTTPS'] == 1) ||
     isset($_SERVER['HTTP_X_FORWARDED_PROTO']) &&
     $_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https')) {
-    $redirect = 'https://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'];
+    $redirect = $environment['baseUrl'] . $_SERVER['REQUEST_URI'];
     session_write_close();
     header('HTTP/1.1 301 Moved Permanently');
     header('Location: ' . $redirect);
     exit();
 }
 ?>
+<!DOCTYPE html>
 <html id="parentHTML" class="notranslate" lang="">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
@@ -83,7 +86,7 @@ if (!(isset($_SERVER['HTTPS']) && ($_SERVER['HTTPS'] == 'on' ||
     <link rel="stylesheet" href="css/components/header.css">
     <link rel="stylesheet" href="css/components/dialog.css">
     <link rel="stylesheet" href="css/components/notification.css">
-    <link rel="stylesheet" href="css/index.css?v=1.4">
+    <link rel="stylesheet" href="css/index.css?v=1.5">
 
     <link rel="stylesheet" href="css/components/pw-po.css">
     <link rel="stylesheet" href="css/layouts/logs.css">
@@ -161,6 +164,13 @@ ul.dropdown-menu > li > a {
     </script>
 </head>
 
+<body class="full-screen<?= $environment['name'] === 'staging' ? ' staging' : '' ?>" id="mainapp-body">
+<?php if ($environment['name'] === 'staging'): ?>
+    <div class="staging-banner" dir="ltr">
+        STAGING / TEST ENVIRONMENT — Do not perform real edits or change settings.
+    </div>
+<?php endif; ?>
+
 <?php
 # Callback errors
 if (isset($_GET["error"])) {
@@ -175,7 +185,7 @@ $checkLoginSWV = true;
 if (!isset($_SESSION['tokenKey']) || !isset($_SESSION['tokenSecret']) || !isset($_SESSION['userName']) || !isset($_SESSION['userRole']) || !isset($_SESSION['mode']) || $_SESSION['mode'] == "" || !isset($_SESSION['talkToken']) || $_SESSION['talkToken'] == "") {
     $checkLoginSWV = false;
 
-    if (isset($_COOKIE["SWViewer-auth"])) {
+    if ($loginEnabled && isset($_COOKIE["SWViewer-auth"])) {
         $cookies = $_COOKIE["SWViewer-auth"];
         $obj = json_decode($cookies);
         if (!isset($obj->cookies)) {
@@ -194,8 +204,8 @@ if (!isset($_SESSION['tokenKey']) || !isset($_SESSION['tokenSecret']) || !isset(
 if (isset($_SESSION['userName']) && !empty($_SESSION['userName']) && isset($_SESSION['tokenKey']) && !empty($_SESSION['tokenKey']) && isset($_SESSION['tokenSecret']) && !empty($_SESSION['tokenSecret']) && isset($_SESSION['talkToken']) && !empty($_SESSION['talkToken']) && $_SESSION['talkToken'] !== "" && isset($_SESSION['mode']) && !empty($_SESSION['mode']) && $_SESSION['mode'] !== null && $_SESSION['talkToken'] !== null && $_SESSION['mode'] !== "")
     $checkLoginSWV = true;
 
-if ($checkLoginSWV == false) {
-    echo "
+if (!$loginEnabled || $checkLoginSWV == false) {
+?>
 <noscript>
     <span style='color: red;'>JavaScript is not enabled!</span>
 </noscript>
@@ -204,7 +214,11 @@ if ($checkLoginSWV == false) {
     <div class='login-card'>
         <div style='text-align: center;'>
             <span class='fs-xl custom-lang' style='font-weight: bold;'>[login-welcome]</span>
-            <a id='abtn' class='i-btn__accent accent-hover custom-lang' style='margin: 16px 0; color: var(--tc-accent) !important; padding: 0 24px; text-decoration: none !important;' href='https://swviewer.toolforge.org/php/oauth.php?action=auth'>[login-oauth]</a>
+            <?php if ($loginEnabled): ?>
+                <a id='abtn' class='i-btn__accent accent-hover custom-lang' style='margin: 16px 0; color: var(--tc-accent) !important; padding: 0 24px; text-decoration: none !important;' href='php/oauth.php?action=auth'>[login-oauth]</a>
+            <?php else: ?>
+                <span class='login-disabled'>Sign-in is disabled in this environment.</span>
+            <?php endif; ?>
             <span id='login-r' class='fs-xs custom-lang' style='width: 80%'>[login-rights]</span>
             <span id='login-d' class='fs-xs' style='margin-top: 3px; width: 80%'><div id='ld1' style='display: inline'></div><div id='ld2' style='display: inline' onclick='openPO()'></div><div id='ld3' style='display: inline'></div></span>
         </div>
@@ -218,6 +232,8 @@ if ($checkLoginSWV == false) {
 <!-- po Overlay-->
 <div id='POOverlay' class='po__overlay' onclick='closePO()'></div>
 
+<?php
+    echo "
 <script>
     (async function() {
         var code = 'en';
@@ -309,7 +325,7 @@ if ($checkLoginSWV == false) {
 
         window.useLang = useLang; window.dirLang = dirLang; window.languageIndex = languageIndex;
         var lastOpenedPO = undefined;
-        $.getScript('https://swviewer.toolforge.org/js/modules/about.js');
+        $.getScript('js/modules/about.js');
         document.getElementById('login-page-base').style.display = 'block';
     })();
 
@@ -333,7 +349,7 @@ if ($checkLoginSWV == false) {
         }
 
         if (document.getElementById(po) === null) {
-            if (po === 'about') $.getScript('https://swviewer.toolforge.org/js/modules/about.js');
+            if (po === 'about') $.getScript('js/modules/about.js');
 
             if (document.getElementById(po) !== null) openPOLocal();
         } else openPOLocal();
@@ -410,16 +426,6 @@ else
 $userRole = $_SESSION['userRole'];
 session_write_close();
 ?>
-
-<body  class="full-screen" id="mainapp-body">
-
-<?php if (isset($_SERVER['HTTP_HOST']) &&
-          strtolower($_SERVER['HTTP_HOST']) === 'swviewer-test.toolforge.org'): ?>
-    <div style="background:#8b1e1e;color:#fff;text-align:center;
-                padding:10px;font-weight:bold;position:relative;z-index:10000;">
-        STAGING / TEST ENVIRONMENT — Do not perform real edits or change settings.
-    </div>
-<?php endif; ?>
 
 <!-- Loading UI -->
 <div id="loading" class="secodnary-cont" style="padding: 16px; background: #ffffff; display: flex; align-items: center; justify-content: center; align-content: center; flex-wrap: wrap; position: fixed; z-index: 999;">

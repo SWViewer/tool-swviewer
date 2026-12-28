@@ -1,5 +1,11 @@
 <?php
 header('Content-Type: text/plain; charset=utf-8');
+require_once __DIR__ . '/includes/environment.php';
+if (swviewerEnvironment()['name'] !== 'production') {
+    http_response_code(403);
+    exit('Sign-in is disabled in this environment.');
+}
+
 require_once '/data/project/swviewer/vendor/autoload.php';
 
 use MediaWiki\OAuthClient\Client;

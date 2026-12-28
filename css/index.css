@@ -51,6 +51,25 @@ html, body, .full-screen, #loading {
 /*#####################
 ------- Login -------
 #####################*/
+.staging {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    position: relative;
+}
+.staging-banner {
+    padding: 10px;
+    background: #8b1e1e;
+    color: #fff;
+    text-align: center;
+    font-weight: bold;
+}
+.staging .po__base,
+.staging .po__overlay {
+    grid-row: 2;
+    position: absolute;
+}
+.staging .login-base { overflow-y: auto; }
+.login-disabled { margin: 16px 0; }
 .login-base {
     padding: var(--side-padding);
     width: 100%;
