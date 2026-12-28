@@ -69,6 +69,20 @@ html, body, .full-screen, #loading {
     position: absolute;
 }
 .staging .login-base { overflow-y: auto; }
+.staging #app {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+}
+.staging .queue [aria-current="true"] { background-color: var(--bc-primary-hover); }
+.staging .loading-tab { display: none; }
+.staging #userLinkSpec,
+.staging #pageLinkSpec,
+.staging .status__notify {
+    color: inherit !important;
+    cursor: default !important;
+    text-decoration: none;
+}
 .login-disabled { margin: 16px 0; }
 .login-base {
     padding: var(--side-padding);

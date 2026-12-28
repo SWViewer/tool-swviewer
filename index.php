@@ -2,12 +2,15 @@
 require_once __DIR__ . '/php/includes/environment.php';
 $environment = swviewerEnvironment();
 $loginEnabled = $environment['name'] === 'production';
+$preview = in_array($environment['name'], ['local', 'staging'], true) && ($_GET['preview'] ?? null) === '1';
 header('Content-Type: text/html; charset=utf-8');
 if (!$environment['enableLiveService']) {
     header("Content-Security-Policy: connect-src 'self'");
 }
-session_name( 'SWViewer' );
-session_start();
+if (!$preview) {
+    session_name( 'SWViewer' );
+    session_start();
+}
 # Redirect to https
 if ($environment['name'] !== 'local' && !(isset($_SERVER['HTTPS']) && ($_SERVER['HTTPS'] == 'on' ||
         $_SERVER['HTTPS'] == 1) ||
@@ -44,6 +47,7 @@ if ($environment['name'] !== 'local' && !(isset($_SERVER['HTTPS']) && ($_SERVER[
     <link rel="apple-touch-icon" sizes="180x180" href="img/favicons/apple-touch-icon.png">
     <!-- PWA -->
     <meta name="theme-color" content="#191919">
+    <?php if ($loginEnabled): ?>
     <link rel='manifest' href='manifest.webmanifest'>
     <script>
         if (window.navigator.userAgent.indexOf('MSIE ') > 0 || window.navigator.userAgent.indexOf('Trident/') > 0 || window.navigator.userAgent.indexOf('Edge/') > 0) {
@@ -77,9 +81,12 @@ if ($environment['name'] !== 'local' && !(isset($_SERVER['HTTPS']) && ($_SERVER[
     <script type="text/javascript" src="//tools-static.wmflabs.org/cdnjs/ajax/libs/angular-ui/0.4.0/angular-ui.min.js"></script>
     <script type="text/javascript" src="//tools-static.wmflabs.org/cdnjs/ajax/libs/angular-ui-bootstrap/2.5.6/ui-bootstrap-tpls.min.js"></script>
 
+    <?php endif; ?>
+    <?php if (!$preview): ?>
     <script type="text/javascript" src="./js/modules/bakeEl.min.js" defer></script>
     <script type="text/javascript" src="./js/modules/pw.js" defer></script>
     <script type="text/javascript" src="./js/modules/po.js" defer></script>
+    <?php endif; ?>
 
     <!-- Fonts, stylesheet-->
     <link rel="stylesheet" href="css/base/fonts.css">
@@ -167,14 +174,19 @@ ul.dropdown-menu > li > a {
     </script>
 </head>
 
-<body class="full-screen<?= $environment['name'] === 'staging' ? ' staging' : '' ?>" id="mainapp-body">
-<?php if ($environment['name'] === 'staging'): ?>
+<body class="full-screen<?= $environment['name'] === 'staging' || $preview ? ' staging' : '' ?>" id="mainapp-body">
+<?php if ($preview): ?>
+    <div class="staging-banner" dir="ltr">
+        <?= $environment['name'] === 'staging' ? 'STAGING' : 'LOCAL' ?> PREVIEW — Sample edits only. Changes are not saved.
+    </div>
+<?php elseif ($environment['name'] === 'staging'): ?>
     <div class="staging-banner" dir="ltr">
         STAGING / TEST ENVIRONMENT — Do not perform real edits or change settings.
     </div>
 <?php endif; ?>
 
 <?php
+if (!$preview):
 # Callback errors
 if (isset($_GET["error"])) {
     if ($_GET["error"] == "rights") echo "<div style='background-color: red;' align=center>Sorry, to use this application <a rel='noopener noreferrer' target='_blank' href='https://meta.wikimedia.org/wiki/Special:MyLanguage/Rollback'>local</a> or <a rel='noopener noreferrer' target='_blank' href='https://meta.wikimedia.org/wiki/Special:MyLanguage/Global_rollback'>global</a> rollback is required.<br>If you have rollback right and see that error, then report about it on <a rel='noopener noreferrer' target='_blank' href='https://meta.wikimedia.org/wiki/Special:MyLanguage/SWViewer'>talk page</a>. Thanks!</div>";
@@ -219,11 +231,12 @@ if (!$loginEnabled || $checkLoginSWV == false) {
             <span class='fs-xl custom-lang' style='font-weight: bold;'>[login-welcome]</span>
             <?php if ($loginEnabled): ?>
                 <a id='abtn' class='i-btn__accent accent-hover custom-lang' style='margin: 16px 0; color: var(--tc-accent) !important; padding: 0 24px; text-decoration: none !important;' href='php/oauth.php?action=auth'>[login-oauth]</a>
-            <?php else: ?>
-                <span class='login-disabled'>Sign-in is disabled in this environment.</span>
-            <?php endif; ?>
             <span id='login-r' class='fs-xs custom-lang' style='width: 80%'>[login-rights]</span>
             <span id='login-d' class='fs-xs' style='margin-top: 3px; width: 80%'><div id='ld1' style='display: inline'></div><div id='ld2' style='display: inline' onclick='openPO()'></div><div id='ld3' style='display: inline'></div></span>
+            <?php else: ?>
+                <span class='login-disabled'>Sign-in is disabled in this environment.</span>
+                <a class='i-btn__accent accent-hover' href='?preview=1'>Open preview</a>
+            <?php endif; ?>
         </div>
         <div>
             <span class='i-btn__secondary-outlined secondary-hover fs-md custom-lang' style='height: 35px; margin-bottom: 8px;' onclick='openPO();'>[about]</span>
@@ -291,6 +304,7 @@ if (!$loginEnabled || $checkLoginSWV == false) {
             }
         }
 
+        if (document.getElementById('login-r')) {
         const lr = useLang['login-rights']; var loginR = document.getElementById('login-r');
         const parserLr = (dirLang === 'ltr') ? lr.match(/^(.*?)\[\\$1\|(.*?)\](.*?)\[\\$2\|(.*?)\](.*)$/) : lr.match(/^(.*?)\[\\$\s?1\s?\|\s?(.*?)\](.*?)\[\\$\s?2\s?\|\s?(.*?)\](.*)$/);
         if (parserLr !== null && parserLr.length === 6) {
@@ -325,10 +339,11 @@ if (!$loginEnabled || $checkLoginSWV == false) {
             ld2.textContent = parserLd[2];
             ld3.textContent = parserLd[3];
         }
+        }
 
         window.useLang = useLang; window.dirLang = dirLang; window.languageIndex = languageIndex;
         var lastOpenedPO = undefined;
-        $.getScript('js/modules/about.js');
+        loadAbout();
         document.getElementById('login-page-base').style.display = 'block';
     })();
 
@@ -341,6 +356,13 @@ if (!$loginEnabled || $checkLoginSWV == false) {
                 closePO();
     };
 
+    function loadAbout() {
+        if (window.jQuery) return $.getScript('js/modules/about.js');
+        var script = document.createElement('script');
+        script.src = 'js/modules/about.js';
+        document.head.appendChild(script);
+    }
+
     function openPO (po = 'about') {
         function openPOLocal () {
             document.getElementById(po).style.display = 'grid';
@@ -352,7 +374,7 @@ if (!$loginEnabled || $checkLoginSWV == false) {
         }
 
         if (document.getElementById(po) === null) {
-            if (po === 'about') $.getScript('js/modules/about.js');
+            if (po === 'about') loadAbout();
 
             if (document.getElementById(po) !== null) openPOLocal();
         } else openPOLocal();
@@ -429,6 +451,7 @@ else
             $isGlobalModeAccess = true;
 $userRole = $_SESSION['userRole'];
 session_write_close();
+endif;
 ?>
 
 <!-- Loading UI -->
@@ -533,6 +556,10 @@ session_write_close();
             </div>
             <!-- Status Bar -->
             <div id="statusbar" class="statusbar-base primary-cont">
+                <?php if ($preview): ?>
+                <span class="status__notify">Preview user</span>
+                <span class="status__notify">← Previous &nbsp; · &nbsp; Space or → Next</span>
+                <?php else: ?>
                 <div class="statusbar-left-cont">
                     <div ng-click="pause()" class="status__notify primary-hover">
                         <div id="recentStreamIndicator" class="recentStream__indicator"></div>
@@ -574,6 +601,7 @@ session_write_close();
                         <span id="statusbarTime" onclick="changeTimeFormat(false);">Time</span>
                     </div>
                 </div>
+                <?php endif; ?>
             </div>
             <!-- Main Window -->
             <div class="window-base secondary-cont">
@@ -619,6 +647,7 @@ session_write_close();
                     <!-- Controls -->
                     <div id="moreControlOverlay" class="more-control__overlay"  onclick="closeMoreControl();"></div>
                     <div id="controlsBase" class="controls-base floatbar"  style="display: none;">
+                        <?php if (!$preview): ?>
                         <!-- More control -->
                         <div id="moreControl" class="more-control more-control__hidden secondary-scroll">
                             <div>
@@ -655,6 +684,7 @@ session_write_close();
                                 <a class="secondary-hover fs-md custom-lang"><span style="color: var(--tc-secondary);">[diff-mo-es]</span></a>
                             </div>
                         </div>
+                        <?php endif; ?>
                         <!-- Control buttons -->
                         <div id="control" class="toolbar">
                             <div class="desktop-only secondary-hover custom-lang" onclick="toggleMoreControl();" aria-label="[tooltip-more-options]" i-tooltip="top-right">
@@ -682,10 +712,13 @@ session_write_close();
                     </div>
                     <!-- Welcome page and Difference viewer -->
                     <div class="diff-container frame-diff">
+                        <?php if (!$preview): ?>
                         <iframe id='page-welcome' class='full-screen custom-lang' style='display: block;' title='[welcome-page-title]' src='templates/welcome.html'></iframe>
+                        <?php endif; ?>
                         <iframe id='page' class='full-screen custom-lang' style='display: none;' title='[page-title]' sandbox='allow-same-origin allow-scripts'></iframe>
                     </div>
 
+                    <?php if (!$preview): ?>
                     <!-- Edit Source | popup-window -->
                     <div id="editForm" class="pw__base" style='display: none; grid-template-areas: "pw__header pw__header" "pw__content pw__content";'>
                         <!--pw Header-->
@@ -713,6 +746,7 @@ session_write_close();
                             </div>
                         </div>
                     </div>
+                    <?php endif; ?>
 
                     <!-- floating overlay -->
                     <div id="floatingOverlay" class="floating-overlay" onclick="closeSidebar();"></div>
@@ -722,6 +756,7 @@ session_write_close();
     </div>
 
     <script>document.getElementById('loadingBar').style.width = "30%";</script>
+    <?php if (!$preview): ?>
     <!-- customRevert | Popup-overlay -->
     <div id="customRevert" class="po__base">
         <div class="po__header action-header">
@@ -801,6 +836,7 @@ session_write_close();
         </div>
     </div>
 </div>
+    <?php endif; ?>
 
         <!-- Settings | Popup-overlay -->
         <div id="settingsOverlay" class="po__base">
@@ -828,6 +864,7 @@ session_write_close();
                                 <select id="languageSelector" class="i-select__secondary fs-md" onchange="changeLanguageSelector()"></select>
                             </div>
                         </div>
+                        <?php if (!$preview): ?>
                         <div class="i__base">
                             <div class="i__title fs-md custom-lang">[settings-language-region]</div>
                             <div class="i__description fs-xs custom-lang">[settings-language-region-descr]</div>
@@ -919,6 +956,7 @@ session_write_close();
                                 </ul>
                             </div>
                         </div>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -926,6 +964,7 @@ session_write_close();
             <!-- po Overlay-->
             <div id="POOverlay" class="po__overlay" onclick="closePO()"></div>
 
+            <?php if (!$preview): ?>
             <!-- Edit preset | Template -->
             <template id="editPTitleTemplate">
                 <div>
@@ -1063,7 +1102,9 @@ session_write_close();
             <script src="js/modules/swipe.js" defer></script>
 
             <!-- Scripts -->
+            <?php endif; ?>
             <script>
+                <?php if (!$preview): ?>
                 document.getElementById('loadingBar').style.width = "50%";
                 var diffstart, diffend, newstart, newend, startstring, endstring, config, dirLang, languageIndex;
                 var useLang = []; useLang["@metadata"] = [];
@@ -1099,6 +1140,7 @@ session_write_close();
                 var themeIndex = undefined;
                 var nsNameList = {0: "Main", 1: "Talk", 2: "Userspace", 3: "User talk", 4: "Project", 5: "Project talk", 6: "File", 7: "File talk", 8: "MediaWiki", 9: "MediaWiki talk", 10: "Template", 11: "Template talk", 12: "Help", 13: "Help talk", 14: "Category", 15: "Category talk"}
                 // var langConstruct = new Bloodhound({datumTokenizer: Bloodhound.tokenizers.whitespace, queryTokenizer: Bloodhound.tokenizers.whitespace, local: listLangNames});
+                <?php endif; ?>
                 const THEME_FIX = { '--bc-positive': 'rgb(36, 164, 100)', '--bc-negative': 'rgb(251, 47, 47)', '--ic-accent': 'invert(0.85) sepia(1) saturate(0) hue-rotate(200deg)', '--tc-accent': 'rgba(255, 255, 255, 1)', '--link-color': '#337ab7', '--tc-positive': 'var(--bc-positive)', '--tc-negative': 'var(--bc-negative)', '--fs-xl': '26px', '--fs-lg': '18px', '--fs-md': '16px', '--fs-sm': '14px', '--fs-xs': '11px', '--lh-xl': '1.5', '--lh-lg': '1.5', '--lh-md': '1.5', '--lh-sm': '1.5', '--lh-xs': '1.5', };
                 const BC_LIGHT = { '--bc-secondary': '#ffffff', '--bc-secondary-low': '#f4f4f4', '--bc-secondary-hover': 'rgba(0, 0, 0, .1)', };
                 const TCP_ON_DARK = { '--tc-primary': 'rgba(255, 255, 255, 1)', '--tc-primary-low': 'rgba(255, 255, 255, .8)', };
@@ -1125,6 +1167,7 @@ session_write_close();
                     "System default": { },
                 };
 
+                <?php if (!$preview): ?>
                 document.getElementById("mainapp-body").onclick = function() {
                     if (firstClick === false) {
                         firstClick = true;
@@ -1282,6 +1325,7 @@ session_write_close();
                         }
                     });
                 }
+                <?php endif; ?>
 
                 /*----themes----*/
                 function loadThemeList() {
@@ -1323,13 +1367,14 @@ session_write_close();
                     /*-----Send theme to iframes-------*/
                     let strTheme = getStrTheme(THEME);
 
+                    <?php if (!$preview): ?>
                     var welcomeIF = document.getElementById("page-welcome").contentWindow;
                     welcomeIF.postMessage({ THEME, user: '<?php echo $userSelf; ?>' }, window.origin);
-
                     if (diffstart !== undefined && newstart !== undefined) {
                         diffstart = setStrTheme(diffstart, strTheme);
                         newstart = setStrTheme(newstart, strTheme);
                     }
+                    <?php endif; ?>
                     if(document.getElementById("page").srcdoc !== "") {
                         document.getElementById("page").srcdoc = setStrTheme(document.getElementById("page").srcdoc, strTheme);
                     }
@@ -1351,6 +1396,7 @@ session_write_close();
                     setSystemDefaultTheme();
                 });
 
+                <?php if (!$preview): ?>
                 /*------Lang------*/
 
                 function loadLocaleList() {
@@ -1531,6 +1577,7 @@ session_write_close();
                     }
                     return useLangMin;
                 }
+                <?php endif; ?>
 
                 /*------Document variables------*/
                 const $descriptionContainer = document.getElementById('description-container');
@@ -1549,6 +1596,7 @@ session_write_close();
                 }
 
 
+                <?php if (!$preview): ?>
                 /*------drawer-btn-------*/
                 var mDrawer;
                 function toggleMDrawer() { resizeDrawer(mDrawer, false); }
@@ -1579,6 +1627,7 @@ session_write_close();
                         document.getElementById('drawerFabPatrol').style.transform = 'scale(0)';
                     } else { closeMoreControl(); }
                 }
+                <?php endif; ?>
 
                 /*------ Diff viewer -----*/
 
@@ -1593,6 +1642,10 @@ session_write_close();
                     else if (e.data === false)
                         $descriptionContainer.style.marginTop = '0px';
                 }
+            <?php if ($preview): ?>
+            </script>
+            <script src="js/preview.js" defer></script>
+            <?php else: ?>
                 document.getElementById('page').onload = () => {
                     $descriptionContainer.style.marginTop = '0px';
                     try {
@@ -1698,5 +1751,6 @@ session_write_close();
                     Guesture.onSwipe(document.getElementById('page-welcome').contentDocument.body, "rightSwipe", () => openSidebar());
                 };
             </script>
+            <?php endif; ?>
 </body>
 </html>
