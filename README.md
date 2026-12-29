@@ -44,3 +44,13 @@ If the banner reports missing Composer dependencies, check **Prepare staging dep
 ### Preview preferences
 
 Signed-in staging previews remember theme and language in this browser, separately for each Wikimedia username. The preferences survive sign-out and can be removed by clearing site data for `swviewer-test.toolforge.org`. Local and anonymous previews reset on reload. Staging never reads or updates production preferences, presets or database records.
+
+## Production inventory
+
+Run **Actions → Inventory production → Run workflow** from `main`. The workflow reads the production checkout as `swviewer` over SSH. It runs Git with optional index updates disabled. It does not fetch into production, change files, restart the service or access a database.
+
+Before the first run, configure the `production-inventory` GitHub environment. Restrict it to `main`, require maintainer review where available, and set the `TOOLFORGE_SSH_USER` variable and the `TOOLFORGE_SSH_KEY` and `TOOLFORGE_KNOWN_HOSTS` secrets. The SSH identity needs permission to run `become swviewer`. A personal key can grant more access than the inventory uses. Keep it out of repository-wide secrets.
+
+The run summary compares production HEAD with `master` and lists local changes using [Git's two-column status](https://git-scm.com/docs/git-status#_short_format). The first column describes staged changes and the second describes working-tree changes. `??` means untracked and `!!` means ignored.
+
+The summary names paths known to GitHub and six previously reported OAuth2 paths. Other paths appear only as counts. File contents are never uploaded. A translation match covers the working file only. Review staged changes separately, inspect withheld paths privately, and keep configuration and secrets out of Git. A clean inventory alone does not authorize a production release.

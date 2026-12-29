@@ -1,0 +1,46 @@
+name: Inventory production
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    name: Inspect swviewer checkout
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production-inventory
+
+    steps:
+      - name: Check out inventory scripts and comparison refs
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compare production with GitHub
+        shell: bash
+        env:
+          TOOLFORGE_SSH_KEY: ${{ secrets.TOOLFORGE_SSH_KEY }}
+          TOOLFORGE_KNOWN_HOSTS: ${{ secrets.TOOLFORGE_KNOWN_HOSTS }}
+          TOOLFORGE_SSH_USER: ${{ vars.TOOLFORGE_SSH_USER }}
+        run: |
+          set -euo pipefail
+          test -n "$TOOLFORGE_SSH_KEY"
+          test -n "$TOOLFORGE_KNOWN_HOSTS"
+          [[ "$TOOLFORGE_SSH_USER" =~ ^[a-zA-Z0-9_-]+$ ]]
+
+          umask 077
+          key="$(mktemp)"
+          hosts="$(mktemp)"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$TOOLFORGE_SSH_KEY" > "$key"
+          printf '%s\n' "$TOOLFORGE_KNOWN_HOSTS" > "$hosts"
+          unset TOOLFORGE_SSH_KEY TOOLFORGE_KNOWN_HOSTS
+          ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
+            "$TOOLFORGE_SSH_USER@login.toolforge.org" "become swviewer bash -s" \
+            < .github/scripts/read-production.sh | node .github/scripts/production-inventory.mjs >> "$GITHUB_STEP_SUMMARY"

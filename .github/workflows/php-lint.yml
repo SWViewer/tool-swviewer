@@ -56,6 +56,9 @@ jobs:
             esac
           done
 
+      - name: Test production inventory in a disposable checkout
+        run: bash tests/production-inventory.sh
+
       - name: Check environment configuration and application URLs
         shell: bash
         run: |
