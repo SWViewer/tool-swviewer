@@ -137,6 +137,18 @@ jobs:
 
           git checkout --detach "$TARGET"
 
+          if [[ -f composer.json ]]; then
+            test -f composer.lock
+            if [[ -f ../composer.phar ]]; then
+              export COMPOSER_VENDOR_DIR="$(dirname "$PWD")/vendor"
+              php ../composer.phar validate --strict --no-plugins
+              php ../composer.phar install --no-dev --prefer-dist --no-interaction --no-plugins --no-scripts
+              test -r "$COMPOSER_VENDOR_DIR/autoload.php"
+            else
+              echo "Skipping OAuth dependencies. The staging preview works without Composer."
+            fi
+          fi
+
           if [[ -n "$(git status --porcelain)" ]]; then
             echo "Checkout is not clean after deployment."
             git status --short

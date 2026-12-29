@@ -26,7 +26,20 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
+          extensions: curl
+          tools: composer:v2
           coverage: none
+
+      - name: Verify locked OAuth dependencies
+        shell: bash
+        env:
+          COMPOSER_VENDOR_DIR: ${{ runner.temp }}/swviewer-vendor
+        run: |
+          set -euo pipefail
+          test -f composer.lock
+          composer validate --strict --no-plugins
+          composer install --no-dev --prefer-dist --no-interaction --no-progress --no-plugins --no-scripts
+          php tests/dependencies.php
 
       - name: Check tracked PHP, JavaScript and JSON files
         shell: bash

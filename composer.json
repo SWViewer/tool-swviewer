@@ -1,0 +1,10 @@
+{
+    "name": "swviewer/tool-swviewer",
+    "description": "SWViewer monitors recent changes across Wikimedia projects.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.1",
+        "mediawiki/oauthclient": "^3.0"
+    }
+}
