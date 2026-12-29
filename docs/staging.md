@@ -1,0 +1,32 @@
+# Toolforge staging
+
+Run **Actions → Deploy staging → Run workflow** from `main`. Set `deploy_ref` to a branch name, a full commit SHA or `pr:123` for an open PR from this repository. Open the preview link in the run summary and check the commit in the banner. The next deployment replaces this shared preview.
+
+## Dependency installation
+
+**Deploy staging** resolves the selected branch, commit or PR to a commit SHA. A GitHub Actions job without SSH credentials builds that revision's locked dependencies with PHP 8.2 and Composer 2. A missing lockfile or failed build stops deployment before SSH.
+
+The deployment job sends the packaged dependencies over SSH to `swviewer-test`. It checks the autoloader, installs the packages in `$HOME/vendor` and checks out the same commit in `$HOME/public_html`. The first deployment preserves any existing unmanaged vendor directory as `$HOME/vendor.before-actions`. Revisions without `composer.json` skip dependency installation. The Toolforge login shell needs neither PHP nor Composer.
+
+## Staging sign-in
+
+Staging sign-in verifies a Wikimedia username and opens the read-only preview. The preview also works anonymously. Staging discards the access token after identification and does not load production settings or presets.
+
+Only enable sign-in when every revision deployed to `swviewer-test` is trusted. PHP from a deployed pull request can read credentials available to the tool, even outside `public_html`.
+
+1. [Register a separate Wikimedia consumer](https://meta.wikimedia.org/wiki/Special:OAuthConsumerRegistration/propose) for SWViewer staging. Select OAuth 1.0a and user identity verification only, without private information. Leave owner-only mode off.
+2. Set the callback to `https://swviewer-test.toolforge.org/php/oauth.php` and enable [use as prefix](https://www.mediawiki.org/wiki/OAuth/For_Developers#Registration). SWViewer sends this full URL when requesting a token.
+3. In the `swviewer-test` account, create `$HOME/security/staging-oauth.ini` with permissions `0600`. Use only the staging consumer's credentials. Keep them out of Git and workflow logs.
+
+   ```ini
+   consumer_key = "STAGING_CONSUMER_KEY"
+   consumer_secret = "STAGING_CONSUMER_SECRET"
+   ```
+
+4. Run **Deploy staging** to install the dependencies. Sign in from [staging](https://swviewer-test.toolforge.org/) or the PR preview banner with your usual Wikimedia account. Confirm the banner shows your username. Sign out and confirm you return to the staging login page. Removing the INI file disables new sign-ins.
+
+If the banner reports missing Composer dependencies, check **Prepare staging dependencies** and **Deploy to swviewer-test** in the workflow log. Confirm the tool can read `$HOME/vendor/autoload.php`. For missing or incomplete credentials, check the INI file's location, permissions and field names without printing its contents.
+
+## Preview preferences
+
+Signed-in staging previews remember theme and language in this browser, separately for each Wikimedia username. The preferences survive sign-out and can be removed by clearing site data for `swviewer-test.toolforge.org`. Local and anonymous previews reset on reload. Staging never reads or updates production preferences, presets or database records.

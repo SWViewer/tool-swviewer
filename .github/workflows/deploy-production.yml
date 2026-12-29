@@ -1,0 +1,135 @@
+name: Deploy production
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full 40-character commit SHA from master
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate production revision
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check master history and release support
+        id: release
+        shell: bash
+        env:
+          COMMIT: ${{ inputs.commit }}
+          ENABLED: ${{ vars.PRODUCTION_DEPLOY_ENABLED }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$COMMIT" =~ ^[a-fA-F0-9]{40}$ ]]; then
+            echo "Enter a full 40-character commit SHA."
+            exit 1
+          fi
+          sha="${COMMIT,,}"
+          if ! git rev-list --first-parent refs/remotes/origin/master | grep -Fx "$sha" >/dev/null; then
+            echo "Select a commit on the first-parent history of master."
+            exit 1
+          fi
+          if ! git grep -Fq 'X-SWViewer-Revision:' "$sha" -- index.php; then
+            echo "The selected revision predates production release verification."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          printf 'Selected [`%s`](%s/%s/commit/%s) from master.\n' \
+            "$sha" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$sha" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_REF" != refs/heads/master || "$ENABLED" != true ]]; then
+            echo "Validation only. Production deployment is disabled or this run is from main." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  deploy:
+    name: Deploy ${{ needs.validate.outputs.sha }}
+    needs: validate
+    if: github.ref == 'refs/heads/master' && vars.PRODUCTION_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    environment:
+      name: production
+      url: https://swviewer.toolforge.org/
+    concurrency:
+      group: swviewer-production-deployment
+      cancel-in-progress: false
+    env:
+      TARGET: ${{ needs.validate.outputs.sha }}
+    steps:
+      - name: Confirm production approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          approved="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" \
+            --jq 'any(.[]; .state == "approved" and any(.environments[]; .name == "production"))')"
+          if [[ "$approved" != true ]]; then
+            echo "A production environment reviewer must approve this run."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Deploy approved revision to swviewer
+        shell: bash
+        env:
+          TOOLFORGE_SSH_KEY: ${{ secrets.TOOLFORGE_SSH_KEY }}
+          TOOLFORGE_KNOWN_HOSTS: ${{ secrets.TOOLFORGE_KNOWN_HOSTS }}
+          TOOLFORGE_SSH_USER: ${{ vars.TOOLFORGE_SSH_USER }}
+        run: |
+          set -euo pipefail
+          [[ "$TARGET" =~ ^[0-9a-f]{40}$ ]]
+          test -n "$TOOLFORGE_SSH_KEY"
+          test -n "$TOOLFORGE_KNOWN_HOSTS"
+          [[ "$TOOLFORGE_SSH_USER" =~ ^[a-zA-Z0-9_-]+$ ]]
+          umask 077
+          key="$(mktemp)"
+          hosts="$(mktemp)"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$TOOLFORGE_SSH_KEY" > "$key"
+          printf '%s\n' "$TOOLFORGE_KNOWN_HOSTS" > "$hosts"
+          unset TOOLFORGE_SSH_KEY TOOLFORGE_KNOWN_HOSTS
+          {
+            echo '[[ "$HOME" == /data/project/swviewer ]] || exit 1'
+            printf 'TARGET=%s\n' "$TARGET"
+            cat .github/scripts/deploy-production.sh
+          } | ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
+            "$TOOLFORGE_SSH_USER@login.toolforge.org" "become swviewer bash -s" | tee "$RUNNER_TEMP/production.log"
+
+          previous="$(sed -n 's/^PRODUCTION_PREVIOUS=//p' "$RUNNER_TEMP/production.log")"
+          [[ "$previous" =~ ^[0-9a-f]{40}$ ]]
+          grep -Fxq "PRODUCTION_DEPLOYED=$TARGET" "$RUNNER_TEMP/production.log"
+          printf 'Previous production commit `%s`  \nChecked out `%s`\n' "$previous" "$TARGET" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the public production login page
+        shell: bash
+        run: |
+          set -euo pipefail
+          page="$RUNNER_TEMP/production.html"
+          headers="$RUNNER_TEMP/production.headers"
+          status="$(curl --fail --silent --show-error --retry 3 --max-time 30 \
+            --dump-header "$headers" --output "$page" --write-out '%{http_code}' \
+            "https://swviewer.toolforge.org/?revision=$TARGET")"
+          [[ "$status" == 200 ]]
+          tr -d '\r' < "$headers" | grep -Fxi "X-SWViewer-Revision: $TARGET" >/dev/null
+          grep -Fq "href='php/oauth.php?action=auth'" "$page"
+          if grep -Fq 'staging-banner' "$page"; then exit 1; fi
+          echo "Verified the production login page and commit." >> "$GITHUB_STEP_SUMMARY"

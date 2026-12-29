@@ -20,6 +20,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v5
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up PHP
@@ -58,6 +59,9 @@ jobs:
 
       - name: Test production inventory in a disposable checkout
         run: bash tests/production-inventory.sh
+
+      - name: Test production release in disposable checkouts
+        run: bash tests/production-release.sh
 
       - name: Check environment configuration and application URLs
         shell: bash

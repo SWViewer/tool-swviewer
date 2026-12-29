@@ -8,12 +8,17 @@ header('Content-Type: text/html; charset=utf-8');
 if (!$environment['enableLiveService']) {
     header("Content-Security-Policy: connect-src 'self'");
 }
-if ($isStaging) {
-    header('Cache-Control: no-store');
+if ($environment['name'] !== 'local') {
     $head = __DIR__ . '/.git/HEAD';
     $revision = is_readable($head) ? trim((string) file_get_contents($head)) : '';
-    $expected = swviewerPreviewRevision();
     $validRevision = preg_match('/^[0-9a-f]{40}$/D', $revision);
+    if ($validRevision) {
+        header('X-SWViewer-Revision: ' . $revision);
+    }
+}
+if ($isStaging) {
+    header('Cache-Control: no-store');
+    $expected = swviewerPreviewRevision();
     $stalePreview = $preview && $expected !== '' && $expected !== $revision;
 }
 if (!$preview && !$isStaging) {
