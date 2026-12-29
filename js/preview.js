@@ -123,24 +123,46 @@ async function loadPreview() {
             if (match && english[match[1]]) labels.push([node, match[1]]);
         }
     });
+    const preferences = document.getElementById('previewPreferences');
+    const storageKey = preferences && 'swviewer.staging.' + preferences.dataset.user;
     const language = document.getElementById('languageSelector');
+    const theme = document.getElementById('themeSelector');
     for (const [code, [name]] of Object.entries(languages)) language.add(new Option(name, code));
     language.value = 'en';
-    language.onchange = async () => {
+    loadThemeList();
+    if (storageKey) {
+        try {
+            const saved = JSON.parse(localStorage.getItem(storageKey));
+            if (typeof saved?.language === 'string' && Object.hasOwn(languages, saved.language)) language.value = saved.language;
+            if (typeof saved?.theme === 'string' && Object.hasOwn(THEME, saved.theme)) theme.value = saved.theme;
+        } catch {
+            preferences.textContent = 'Could not restore preview preferences.';
+        }
+    }
+    function savePreferences() {
+        if (!storageKey) return;
+        try {
+            localStorage.setItem(storageKey, JSON.stringify({ language: language.value, theme: theme.value }));
+            preferences.textContent = 'Theme and language saved in this browser.';
+        } catch {
+            preferences.textContent = 'Could not save preview preferences in this browser.';
+        }
+    }
+    language.onchange = async event => {
         const code = language.value;
         const messages = code === 'en' ? english : await fetch('i18n/' + code + '.json').then(response => response.json());
         if (language.value !== code) return;
         document.documentElement.lang = code;
         document.documentElement.dir = languages[code][1];
         labels.forEach(([node, key]) => node.nodeValue = messages[key] || english[key]);
+        if (event) savePreferences();
     };
     await language.onchange();
-    loadThemeList();
-    const theme = document.getElementById('themeSelector');
-    theme.onchange = () => {
+    theme.onchange = event => {
         themeIndex = theme.selectedIndex;
         if (themeIndex === 4) setSystemDefaultTheme();
         else changeTheme(themeIndex);
+        if (event) savePreferences();
     };
     theme.onchange();
     fillQueue();

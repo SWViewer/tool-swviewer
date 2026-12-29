@@ -1,4 +1,9 @@
 <?php
+function swviewerPreviewRevision(): string {
+    $revision = $_GET['revision'] ?? '';
+    return is_string($revision) && preg_match('/^[0-9a-f]{40}$/D', $revision) ? $revision : '';
+}
+
 function swviewerIsHttps(): bool {
     return in_array($_SERVER['HTTPS'] ?? '', ['on', '1', 1], true) ||
         ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';

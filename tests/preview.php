@@ -34,7 +34,7 @@ $script = file_get_contents($baseUrl . 'js/preview.js');
 if (!$script) {
     throw new RuntimeException('Missing preview script');
 }
-foreach (['StaleUser', 'StaleKey', 'login-page-base', 'js/swv.js', 'js/index-noncritical.js', 'control-panel',
+foreach (['StaleUser', 'StaleKey', 'id="previewPreferences"', 'login-page-base', 'js/swv.js', 'js/index-noncritical.js', 'control-panel',
           'templates/welcome.html', 'php/settings.php', 'php/presets.php', 'talkToken', 'tools-static.wmflabs.org',
           'WebSocket', 'EventSource', 'php/oauth.php', 'php/talkHistory.php'] as $value) {
     if (strpos($page . $script, $value) !== false) {

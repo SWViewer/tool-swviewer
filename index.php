@@ -12,9 +12,9 @@ if ($isStaging) {
     header('Cache-Control: no-store');
     $head = __DIR__ . '/.git/HEAD';
     $revision = is_readable($head) ? trim((string) file_get_contents($head)) : '';
-    $expected = $_GET['revision'] ?? '';
+    $expected = swviewerPreviewRevision();
     $validRevision = preg_match('/^[0-9a-f]{40}$/D', $revision);
-    $stalePreview = $preview && is_string($expected) && preg_match('/^[0-9a-f]{40}$/D', $expected) && $expected !== $revision;
+    $stalePreview = $preview && $expected !== '' && $expected !== $revision;
 }
 if (!$preview && !$isStaging) {
     session_name( 'SWViewer' );
@@ -35,6 +35,9 @@ if ($isStaging) {
         swviewerStartStagingSession();
         $stagingUser = $_SESSION['stagingUser'] ?? null;
         session_write_close();
+    }
+    if ($stagingUser === null) {
+        swviewerStagingOAuthConfig($environment, $signInError);
     }
 }
 ?>
@@ -193,7 +196,12 @@ ul.dropdown-menu > li > a {
 <?php if ($isStaging || $preview): ?>
     <div class="staging-banner" dir="ltr">
         <?php if ($preview): ?>
-            <?= $isStaging ? 'STAGING' : 'LOCAL' ?> PREVIEW — Sample edits only. Changes are not saved.
+            <?= $isStaging ? 'STAGING' : 'LOCAL' ?> PREVIEW — Sample edits only.
+            <?php if ($stagingUser === null): ?>
+                Changes are not saved.
+            <?php else: ?>
+                <span id="previewPreferences" data-user="<?= hash('sha256', $stagingUser) ?>">Only theme and language are saved in this browser.</span>
+            <?php endif; ?>
         <?php else: ?>
             STAGING / TEST ENVIRONMENT — Do not perform real edits or change settings.
         <?php endif; ?>
@@ -208,6 +216,12 @@ ul.dropdown-menu > li > a {
         <?php if ($stagingUser !== null): ?>
             Signed in as <?= htmlspecialchars($stagingUser, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>.
             <a href="php/oauth.php?action=unlogin">Sign out</a>
+        <?php elseif ($isStaging && $preview): ?>
+            <?php if ($signInError === null): ?>
+                <a href="php/oauth.php?action=auth<?= $expected === '' ? '' : '&amp;revision=' . $expected ?>">Sign in with Wikimedia</a>
+            <?php else: ?>
+                <?= $signInError ?>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 <?php endif; ?>
@@ -263,10 +277,10 @@ if (!$loginEnabled || $checkLoginSWV == false) {
             <?php else: ?>
                 <?php if (!$isStaging): ?>
                     <span class='login-disabled'>Sign-in is disabled in this environment.</span>
-                <?php elseif ($stagingUser === null && swviewerStagingOAuthConfig($environment) !== null): ?>
+                <?php elseif ($stagingUser === null && $signInError === null): ?>
                     <a class='i-btn__accent accent-hover' href='php/oauth.php?action=auth'>Sign in to staging with Wikimedia</a>
                 <?php elseif ($stagingUser === null): ?>
-                    <span class='login-disabled'>Staging sign-in is not configured.</span>
+                    <span class='login-disabled'><?= $signInError ?></span>
                 <?php endif; ?>
                 <a class='i-btn__accent accent-hover' href='?preview=1'>Open preview</a>
             <?php endif; ?>

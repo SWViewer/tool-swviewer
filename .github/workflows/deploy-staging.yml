@@ -139,6 +139,16 @@ jobs:
 
           if [[ -f composer.json ]]; then
             test -f composer.lock
+            if [[ -f ../security/staging-oauth.ini && ! -f ../composer.phar ]]; then
+              echo "Installing Composer for staging sign-in."
+              installer="$(mktemp)"
+              trap 'rm -f "$installer"' EXIT
+              checksum="$(curl -fsS https://composer.github.io/installer.sig)"
+              curl -fsS https://getcomposer.org/installer > "$installer"
+              printf '%s  %s\n' "$checksum" "$installer" | sha384sum --check -
+              (cd .. && php "$installer" --2 --quiet)
+              test -f ../composer.phar
+            fi
             if [[ -f ../composer.phar ]]; then
               export COMPOSER_VENDOR_DIR="$(dirname "$PWD")/vendor"
               php ../composer.phar validate --strict --no-plugins

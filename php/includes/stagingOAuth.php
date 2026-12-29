@@ -6,13 +6,19 @@ use MediaWiki\OAuthClient\Token;
 
 const SWVIEWER_STAGING_SESSION = '__Host-SWViewerStaging';
 
-function swviewerStagingOAuthConfig(array $environment): ?array {
-    if ($environment['name'] !== 'staging' || !is_readable($environment['autoloadPath'])) {
+function swviewerStagingOAuthConfig(array $environment, ?string &$error = null): ?array {
+    $error = null;
+    if ($environment['name'] !== 'staging') {
+        return null;
+    }
+    if (!is_readable($environment['autoloadPath'])) {
+        $error = 'Staging sign-in requires the Composer dependencies.';
         return null;
     }
     $config = @parse_ini_file($environment['securityDir'] . '/staging-oauth.ini', false, INI_SCANNER_RAW);
     foreach (['consumer_key', 'consumer_secret'] as $key) {
         if (!is_string($config[$key] ?? null) || trim($config[$key]) === '') {
+            $error = 'Staging sign-in credentials are missing or incomplete.';
             return null;
         }
     }
@@ -71,10 +77,10 @@ function swviewerStagingOAuth(array $environment): void {
         return;
     }
 
-    $config = swviewerStagingOAuthConfig($environment);
+    $config = swviewerStagingOAuthConfig($environment, $error);
     if ($config === null) {
         http_response_code(503);
-        exit('Staging sign-in is not configured.');
+        exit($error);
     }
     swviewerStartStagingSession();
     try {
@@ -88,6 +94,7 @@ function swviewerStagingOAuth(array $environment): void {
             $client->setCallback($environment['oauthCallback']);
             [$authUrl, $token] = $client->initiate();
             $_SESSION['stagingRequest'] = [$token->key, $token->secret];
+            $_SESSION['previewRevision'] = swviewerPreviewRevision();
             header('Location: ' . $authUrl);
             return;
         }
@@ -101,8 +108,9 @@ function swviewerStagingOAuth(array $environment): void {
             http_response_code(503);
             exit('Staging sessions are unavailable.');
         }
+        $revision = $_SESSION['previewRevision'] ?? '';
         $_SESSION = ['stagingUser' => $username];
-        header('Location: ' . $environment['baseUrl'] . '/?preview=1');
+        header('Location: ' . $environment['baseUrl'] . '/?preview=1' . ($revision === '' ? '' : '&revision=' . $revision));
     } catch (Throwable $error) {
         http_response_code(502);
         exit('Wikimedia sign-in failed on staging. Please try again.');
