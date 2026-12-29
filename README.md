@@ -16,9 +16,9 @@ The test uses dummy values and makes no OAuth requests. Commit changes to `compo
 
 ### Toolforge staging
 
-When `$HOME/security/staging-oauth.ini` exists in the `swviewer-test` account, the staging workflow installs Composer 2 if `$HOME/composer.phar` is missing. It [checks the installer checksum](https://getcomposer.org/doc/faqs/how-to-install-composer-programmatically.md) before running it. The Toolforge shell needs PHP, cURL and `sha384sum`.
+**Deploy staging** resolves the selected branch, commit or PR to a commit SHA. A GitHub Actions job without SSH credentials builds that revision's locked dependencies with PHP 8.2 and Composer 2. A missing lockfile or failed build stops deployment before SSH.
 
-With Composer present, each deployment installs the selected revision's locked packages into `$HOME/vendor`, outside `public_html`. Without either the INI file or Composer, the workflow skips installation and the anonymous preview stays available.
+The deployment job sends the packaged dependencies over SSH to `swviewer-test`. It checks the autoloader, installs the packages in `$HOME/vendor` and checks out the same commit in `$HOME/public_html`. The first deployment preserves any existing unmanaged vendor directory as `$HOME/vendor.before-actions`. Revisions without `composer.json` skip dependency installation. The Toolforge login shell needs neither PHP nor Composer.
 
 The production tool has a shared vendor directory. Review its other consumers before replacing any production dependencies.
 
@@ -39,7 +39,7 @@ Only enable sign-in when every revision deployed to `swviewer-test` is trusted. 
 
 4. Run **Deploy staging** to install the dependencies. Sign in from [staging](https://swviewer-test.toolforge.org/) or the PR preview banner with your usual Wikimedia account. Confirm the banner shows your username. Sign out and confirm you return to the staging login page. Removing the INI file disables new sign-ins.
 
-If the banner reports missing Composer dependencies, check the deployment log and whether the tool can read `$HOME/vendor/autoload.php`. For missing or incomplete credentials, check the INI file's location, permissions and field names without printing its contents.
+If the banner reports missing Composer dependencies, check **Prepare staging dependencies** and **Deploy to swviewer-test** in the workflow log. Confirm the tool can read `$HOME/vendor/autoload.php`. For missing or incomplete credentials, check the INI file's location, permissions and field names without printing its contents.
 
 ### Preview preferences
 

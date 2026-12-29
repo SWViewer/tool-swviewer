@@ -19,17 +19,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy to swviewer-test
+  prepare:
+    name: Prepare staging dependencies
     if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: staging
-      url: ${{ steps.verify.outputs.url }}
     outputs:
+      sha: ${{ steps.checkout.outputs.commit }}
       pr_sha: ${{ steps.pr.outputs.sha }}
-      preview_url: ${{ steps.verify.outputs.preview_url }}
+      vendor: ${{ steps.packages.outputs.vendor }}
 
     steps:
       - name: Resolve pull request to its head commit
@@ -57,20 +55,98 @@ jobs:
 
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-      - name: Validate inputs and configure SSH
+      - name: Validate deployment ref
+        id: ref
+        shell: bash
+        env:
+          DEPLOY_REF: ${{ steps.pr.outputs.sha || inputs.deploy_ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$DEPLOY_REF" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "ref=$DEPLOY_REF" >> "$GITHUB_OUTPUT"
+          elif git check-ref-format --branch "$DEPLOY_REF" >/dev/null 2>&1; then
+            echo "ref=refs/heads/$DEPLOY_REF" >> "$GITHUB_OUTPUT"
+          else
+            echo "Enter a valid branch name, full commit SHA or pull request (pr:123)."
+            exit 1
+          fi
+
+      - name: Check out the selected Composer files
+        id: checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /composer.json
+            /composer.lock
+
+      - name: Set up PHP
+        if: hashFiles('composer.json') != ''
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl
+          tools: composer:v2
+          coverage: none
+
+      - name: Build locked dependencies
+        id: packages
+        if: hashFiles('composer.json') != ''
+        shell: bash
+        env:
+          COMPOSER_VENDOR_DIR: ${{ runner.temp }}/vendor
+        run: |
+          set -euo pipefail
+          test -f composer.lock
+          composer validate --strict --no-plugins
+          composer install --no-dev --prefer-dist --no-interaction --no-progress --no-plugins --no-scripts
+          test -r "$COMPOSER_VENDOR_DIR/autoload.php"
+          tar -czf "$RUNNER_TEMP/vendor.tar.gz" -C "$RUNNER_TEMP" vendor
+          echo "vendor=vendor-${{ steps.checkout.outputs.commit }}-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload staging dependencies
+        if: steps.packages.outputs.vendor
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.packages.outputs.vendor }}
+          path: ${{ runner.temp }}/vendor.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy to swviewer-test
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: staging
+      url: ${{ steps.verify.outputs.url }}
+    outputs:
+      pr_sha: ${{ needs.prepare.outputs.pr_sha }}
+      preview_url: ${{ steps.verify.outputs.preview_url }}
+
+    steps:
+      - name: Download staging dependencies
+        if: needs.prepare.outputs.vendor
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.prepare.outputs.vendor }}
+          path: ${{ runner.temp }}
+
+      - name: Configure SSH
         shell: bash
         env:
           TOOLFORGE_SSH_KEY: ${{ secrets.TOOLFORGE_SSH_KEY }}
           TOOLFORGE_KNOWN_HOSTS: ${{ secrets.TOOLFORGE_KNOWN_HOSTS }}
           TOOLFORGE_SSH_USER: ${{ vars.TOOLFORGE_SSH_USER }}
-          DEPLOY_REF: ${{ steps.pr.outputs.sha || inputs.deploy_ref }}
         run: |
           set -euo pipefail
 
           test -n "$TOOLFORGE_SSH_KEY"
           test -n "$TOOLFORGE_KNOWN_HOSTS"
           test -n "$TOOLFORGE_SSH_USER"
-          test -n "$DEPLOY_REF"
 
           mkdir -p "$HOME/.ssh"
           chmod 700 "$HOME/.ssh"
@@ -86,24 +162,23 @@ jobs:
             exit 1
           fi
 
-          if [[ "$DEPLOY_REF" =~ ^[0-9a-fA-F]{40}$ ]]; then
-            :
-          elif ! git check-ref-format --branch "$DEPLOY_REF" >/dev/null 2>&1; then
-            echo "Enter a valid branch name, full commit SHA or pull request (pr:123)."
-            exit 1
-          fi
-
-          printf '%s' "$DEPLOY_REF" | base64 -w0 > "$RUNNER_TEMP/deploy-ref.b64"
-
       - name: Deploy selected revision
         shell: bash
         env:
           TOOLFORGE_SSH_USER: ${{ vars.TOOLFORGE_SSH_USER }}
+          TARGET: ${{ needs.prepare.outputs.sha }}
+          VENDOR: ${{ needs.prepare.outputs.vendor }}
         run: |
           set -euo pipefail
+          [[ "$TARGET" =~ ^[0-9a-f]{40}$ ]]
 
           {
-            printf 'DEPLOY_REF_B64=%s\n' "$(cat "$RUNNER_TEMP/deploy-ref.b64")"
+            printf 'TARGET=%s\n' "$TARGET"
+            printf "VENDOR_ARCHIVE='"
+            if [[ -n "$VENDOR" ]]; then
+              base64 "$RUNNER_TEMP/vendor.tar.gz"
+            fi
+            printf "'\n"
             cat <<'REMOTE'
           set -euo pipefail
 
@@ -115,49 +190,37 @@ jobs:
             exit 1
           fi
 
-          DEPLOY_REF="$(printf '%s' "$DEPLOY_REF_B64" | base64 -d)"
-
           git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
+          git cat-file -e "${TARGET}^{commit}"
 
-          if [[ "$DEPLOY_REF" =~ ^[0-9a-fA-F]{40}$ ]]; then
-            if ! git cat-file -e "${DEPLOY_REF}^{commit}" 2>/dev/null; then
-              echo "Commit is not available in the fetched repository history."
-              exit 1
+          if git cat-file -e "$TARGET:composer.json" 2>/dev/null; then
+            test -n "$VENDOR_ARCHIVE"
+            packages="$(mktemp -d ../.staging-vendor-XXXXXXXX)"
+            trap 'rm -rf "$packages"' EXIT
+            printf '%s' "$VENDOR_ARCHIVE" | base64 -d | tar -xzf - -C "$packages"
+            test -r "$packages/vendor/autoload.php"
+            touch "$packages/vendor/.swviewer-staging"
+            previous="$packages/previous"
+            if [[ -e ../vendor || -L ../vendor ]]; then
+              if [[ ! -f ../vendor/.swviewer-staging || -L ../vendor ]]; then
+                previous=../vendor.before-actions
+                if [[ -e "$previous" || -L "$previous" ]]; then
+                  echo "Refusing to overwrite the existing staging backup at $previous."
+                  exit 1
+                fi
+                echo "Preserving the existing staging dependencies in $previous."
+              fi
+              mv -T ../vendor "$previous"
             fi
-            TARGET="$DEPLOY_REF"
-          else
-            git check-ref-format --branch "$DEPLOY_REF" >/dev/null
-            TARGET="refs/remotes/origin/$DEPLOY_REF"
-
-            if ! git show-ref --verify --quiet "$TARGET"; then
-              echo "Branch not found in origin: $DEPLOY_REF"
+            if ! mv -T "$packages/vendor" ../vendor; then
+              if [[ -e "$previous" || -L "$previous" ]]; then
+                mv -T "$previous" ../vendor
+              fi
               exit 1
             fi
           fi
 
           git checkout --detach "$TARGET"
-
-          if [[ -f composer.json ]]; then
-            test -f composer.lock
-            if [[ -f ../security/staging-oauth.ini && ! -f ../composer.phar ]]; then
-              echo "Installing Composer for staging sign-in."
-              installer="$(mktemp)"
-              trap 'rm -f "$installer"' EXIT
-              checksum="$(curl -fsS https://composer.github.io/installer.sig)"
-              curl -fsS https://getcomposer.org/installer > "$installer"
-              printf '%s  %s\n' "$checksum" "$installer" | sha384sum --check -
-              (cd .. && php "$installer" --2 --quiet)
-              test -f ../composer.phar
-            fi
-            if [[ -f ../composer.phar ]]; then
-              export COMPOSER_VENDOR_DIR="$(dirname "$PWD")/vendor"
-              php ../composer.phar validate --strict --no-plugins
-              php ../composer.phar install --no-dev --prefer-dist --no-interaction --no-plugins --no-scripts
-              test -r "$COMPOSER_VENDOR_DIR/autoload.php"
-            else
-              echo "Skipping OAuth dependencies. The staging preview works without Composer."
-            fi
-          fi
 
           if [[ -n "$(git status --porcelain)" ]]; then
             echo "Checkout is not clean after deployment."
@@ -184,11 +247,12 @@ jobs:
         shell: bash
         env:
           SOURCE: ${{ inputs.deploy_ref }}
-          PR_SHA: ${{ steps.pr.outputs.sha }}
+          PR_SHA: ${{ needs.prepare.outputs.pr_sha }}
+          TARGET: ${{ needs.prepare.outputs.sha }}
         run: |
           set -euo pipefail
           sha="$(sed -n 's/^STAGING_DEPLOYED_COMMIT=//p' "$RUNNER_TEMP/staging.log")"
-          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ || (-n "$PR_SHA" && "$sha" != "$PR_SHA") ]]; then
+          if [[ "$sha" != "$TARGET" || (-n "$PR_SHA" && "$sha" != "$PR_SHA") ]]; then
             echo "Could not confirm the deployed commit."
             exit 1
           fi
