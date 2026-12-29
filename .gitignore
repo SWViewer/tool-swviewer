@@ -455,6 +455,7 @@ gradle-app.setting
 composer.phar
 /auth.json
 /vendor/
+staging-oauth.ini
 
 ##### PHP CodeSniffer
 # gitignore for the PHP Codesniffer framework

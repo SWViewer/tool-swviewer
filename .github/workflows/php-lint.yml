@@ -40,6 +40,7 @@ jobs:
           composer validate --strict --no-plugins
           composer install --no-dev --prefer-dist --no-interaction --no-progress --no-plugins --no-scripts
           php tests/dependencies.php
+          php tests/stagingOAuth.php
 
       - name: Check tracked PHP, JavaScript and JSON files
         shell: bash

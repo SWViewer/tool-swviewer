@@ -2,6 +2,11 @@
 header('Content-Type: text/plain; charset=utf-8');
 require_once __DIR__ . '/includes/environment.php';
 $environment = swviewerEnvironment();
+if ($environment['name'] === 'staging') {
+    require_once __DIR__ . '/includes/stagingOAuth.php';
+    swviewerStagingOAuth($environment);
+    exit;
+}
 if ($environment['name'] !== 'production') {
     http_response_code(403);
     exit('Sign-in is disabled in this environment.');

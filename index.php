@@ -16,20 +16,26 @@ if ($isStaging) {
     $validRevision = preg_match('/^[0-9a-f]{40}$/D', $revision);
     $stalePreview = $preview && is_string($expected) && preg_match('/^[0-9a-f]{40}$/D', $expected) && $expected !== $revision;
 }
-if (!$preview) {
+if (!$preview && !$isStaging) {
     session_name( 'SWViewer' );
     session_start();
 }
 # Redirect to https
-if ($environment['name'] !== 'local' && !(isset($_SERVER['HTTPS']) && ($_SERVER['HTTPS'] == 'on' ||
-        $_SERVER['HTTPS'] == 1) ||
-    isset($_SERVER['HTTP_X_FORWARDED_PROTO']) &&
-    $_SERVER['HTTP_X_FORWARDED_PROTO'] == 'https')) {
+if ($environment['name'] !== 'local' && !swviewerIsHttps()) {
     $redirect = $environment['baseUrl'] . $_SERVER['REQUEST_URI'];
     session_write_close();
     header('HTTP/1.1 301 Moved Permanently');
     header('Location: ' . $redirect);
     exit();
+}
+$stagingUser = null;
+if ($isStaging) {
+    require_once __DIR__ . '/php/includes/stagingOAuth.php';
+    if (isset($_COOKIE[SWVIEWER_STAGING_SESSION])) {
+        swviewerStartStagingSession();
+        $stagingUser = $_SESSION['stagingUser'] ?? null;
+        session_write_close();
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -199,6 +205,10 @@ ul.dropdown-menu > li > a {
         <?php elseif ($isStaging): ?>
             Revision unavailable.
         <?php endif; ?>
+        <?php if ($stagingUser !== null): ?>
+            Signed in as <?= htmlspecialchars($stagingUser, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>.
+            <a href="php/oauth.php?action=unlogin">Sign out</a>
+        <?php endif; ?>
     </div>
 <?php endif; ?>
 
@@ -251,7 +261,13 @@ if (!$loginEnabled || $checkLoginSWV == false) {
             <span id='login-r' class='fs-xs custom-lang' style='width: 80%'>[login-rights]</span>
             <span id='login-d' class='fs-xs' style='margin-top: 3px; width: 80%'><div id='ld1' style='display: inline'></div><div id='ld2' style='display: inline' onclick='openPO()'></div><div id='ld3' style='display: inline'></div></span>
             <?php else: ?>
-                <span class='login-disabled'>Sign-in is disabled in this environment.</span>
+                <?php if (!$isStaging): ?>
+                    <span class='login-disabled'>Sign-in is disabled in this environment.</span>
+                <?php elseif ($stagingUser === null && swviewerStagingOAuthConfig($environment) !== null): ?>
+                    <a class='i-btn__accent accent-hover' href='php/oauth.php?action=auth'>Sign in to staging with Wikimedia</a>
+                <?php elseif ($stagingUser === null): ?>
+                    <span class='login-disabled'>Staging sign-in is not configured.</span>
+                <?php endif; ?>
                 <a class='i-btn__accent accent-hover' href='?preview=1'>Open preview</a>
             <?php endif; ?>
         </div>
@@ -574,7 +590,7 @@ endif;
             <!-- Status Bar -->
             <div id="statusbar" class="statusbar-base primary-cont">
                 <?php if ($preview): ?>
-                <span class="status__notify">Preview user</span>
+                <span class="status__notify"><?= $stagingUser === null ? 'Preview user' : 'Read-only preview' ?></span>
                 <span class="status__notify">← Previous &nbsp; · &nbsp; Space or → Next</span>
                 <?php else: ?>
                 <div class="statusbar-left-cont">

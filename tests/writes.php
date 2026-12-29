@@ -14,6 +14,13 @@ if ($page === false || !in_array("Content-Security-Policy: connect-src 'self'", 
     throw new RuntimeException("Expected the restricted SWViewer login page at $baseUrl");
 }
 
+foreach (['?action=auth', '?action=unlogin', '?oauth_token=test&oauth_verifier=test'] as $query) {
+    $response = file_get_contents($baseUrl . '/php/oauth.php' . $query, false, stream_context_create(['http' => $options]));
+    if (strpos($http_response_header[0], ' 403 ') === false || $response !== 'Sign-in is disabled in this environment.') {
+        throw new RuntimeException('Local OAuth must stay disabled.');
+    }
+}
+
 $requests = [
     ['/php/doEdit.php', 'action=edit'],
     ['/php/rollback.php', ''],

@@ -1,4 +1,9 @@
 <?php
+function swviewerIsHttps(): bool {
+    return in_array($_SERVER['HTTPS'] ?? '', ['on', '1', 1], true) ||
+        ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+}
+
 function swviewerEnvironment(): array {
     $environment = resolveSwviewerEnvironment(
         dirname(__DIR__, 2),
